@@ -41,12 +41,13 @@ export const LANDING = {
   image: img('building-day'),
   size: [4800, 2700],
   // the open sky in the picture, as fractions of it, where the name settles after its entrance clear
-  // of the trees and the towers. The sky on the left, between the big tree and the towers, comes first
-  // wherever the name keeps nearly half its size there (the client's choice, Nov 2026); elsewhere it
-  // takes the patch that keeps it largest: the strip by the towers, or the top right. `v` is where in
-  // the patch it sits, from its top (0) to its foot (1).
+  // of the towers. The sky on the left, between the big tree and the towers, sets its size and height
+  // wherever the name keeps nearly half its size there (the client's choice, Nov 2026), and `edge:
+  // 'left'` then takes it to the screen's left margin, over the trees, with a shade behind it (30 Nov
+  // 2026); elsewhere it takes the patch that keeps it largest: the strip by the towers, or the top right.
+  // `v` is where in the patch it sits, from its top (0) to its foot (1).
   sky: [
-    { x0: 0.315, y0: 0.15, x1: 0.56, y1: 0.45, v: 0.45, first: 0.42 },
+    { x0: 0.315, y0: 0.15, x1: 0.56, y1: 0.45, v: 0.45, first: 0.42, edge: 'left' },
     // the strip just left of the towers, under the tree's top leaves (the sky left on a tablet held upright)
     { x0: 0.45, y0: 0.18, x1: 0.565, y1: 0.6, v: 0.3 },
     { x0: 0.775, y0: 0.03, x1: 1, y1: 0.6, v: 0.2 },
@@ -124,26 +125,12 @@ export const OVERVIEW = {
   building: {
     title: 'Building View',
     // `edges`: the render's own colours down its left and right edges (sampled at EDGE_STOPS % of its
-    // height, sky to street), for the panel either side of the tower to carry them out
+    // height, sky to street), for the panel either side of the tower to carry them out; or `surround:
+    // 'blur'`, where the render has trees or ground right to its edges, to stand on a blurred copy of itself
     views: [
-      {
-        id: 'day',
-        label: 'Day',
-        image: img('tower-day'),
-        edges: {
-          // (lower down, the street's grey rather than the dark parking wall at that very edge)
-          left: ['#4382c1', '#689fcd', '#92bade', '#cfd9e4', '#a39d94', '#8d857a', '#76736f'],
-          right: ['#5994cb', '#a1c9ed', '#a8cae7', '#e6e8e9', '#908982', '#b7a99e', '#7a7066'],
-        },
-      },
-      {
-        id: 'dusk',
-        label: 'Dusk',
-        // the project's own aerial render at dusk (sent 16 Nov 2026): no sky, ground to its edges, so
-        // it stands on a blurred copy of itself rather than on edge colours
-        image: img('building-dusk'),
-        surround: 'blur',
-      },
+      // the project's own renders (sent 26 Nov 2026, without watermark)
+      { id: 'day', label: 'Day', image: img('tower-day'), surround: 'blur' },
+      { id: 'evening', label: 'Evening', image: img('tower-evening'), surround: 'blur' },
     ],
   },
   lobby: {
