@@ -72,19 +72,19 @@ function Welcome() {
 function Architect() {
   const a = OVERVIEW.architect
   return (
-    // the photograph keeps its own shape (1350 × 1080): as tall as the room between the bars allows,
+    // the photograph keeps its own shape (1536 × 1024): as tall as the room between the bars allows,
     // up to 46% of the screen's width
-    <div className="absolute inset-0 bg-paper text-forest-900 [--pw:min(46vw,calc((100dvh-var(--chrome-top)-var(--chrome-bot)-4vh)*1.25))]">
+    <div className="absolute inset-0 bg-paper text-forest-900 [--pw:min(46vw,calc((100dvh-var(--chrome-top)-var(--chrome-bot)-4vh)*1.5))]">
       <div aria-hidden="true" className="absolute inset-0 bg-[radial-gradient(ellipse_at_80%_20%,rgb(255_255_255/0.7),transparent_55%),radial-gradient(ellipse_at_60%_95%,var(--color-paper-deep),transparent_60%)]" />
       {/* landscape: off the left edge, in the middle of the room between the bars */}
-      <figure data-fade className="absolute left-0 top-[calc((var(--chrome-top)+100%-var(--chrome-bot))/2)] hidden aspect-[1350/1080] w-(--pw) -translate-y-1/2 landscape:block">
+      <figure data-fade className="absolute left-0 top-[calc((var(--chrome-top)+100%-var(--chrome-bot))/2)] hidden aspect-[1536/1024] w-(--pw) -translate-y-1/2 landscape:block">
         <img src={a.image} alt={`${a.name}, ${a.role}`} className="size-full object-cover" />
       </figure>
 
       <div className="safe pane relative flex h-full flex-col justify-center-safe landscape:items-end landscape:pl-[calc(var(--pw)+clamp(2rem,5vw,6rem))]">
-        {/* upright: first, in the flow, edge to edge */}
-        <figure data-in className="-mx-(--gutter) mb-[4vh] aspect-[1350/1080] shrink-0 landscape:hidden">
-          <img src={a.image} alt="" className="size-full object-cover" />
+        {/* upright: first, in the flow, edge to edge, cut wider than it is tall so the message keeps its room */}
+        <figure data-in className="-mx-(--gutter) mb-[4vh] aspect-[5/4] min-h-0 shrink-0 overflow-hidden landscape:hidden">
+          <img src={a.image} alt="" className="size-full object-cover object-[45%_50%]" />
         </figure>
         <div className="max-w-[36rem] landscape:text-right [@media(max-height:32rem)]:mb-[calc(var(--watermark-h)+0.25rem)]">
           <p data-in className="label text-gold-deep [@media(max-height:32rem)]:hidden">{a.eyebrow}</p>
