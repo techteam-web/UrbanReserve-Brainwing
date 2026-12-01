@@ -16,16 +16,10 @@ const SMALLEST = 0.4
 // out in the sky its shade narrows a little and lightens, so it doesn't spill over the towers
 const POOL_OUT = { scaleX: 0.72, opacity: 0.75 }
 // staying in the middle
-const STAY = { lockup: { x: 0, y: 0, scale: 1 }, line: { scale: 1 }, pool: { scaleX: 1, opacity: 1 }, shade: { autoAlpha: 0 }, align: false }
-// over the trees on the left, Residences' way: its words set flush left on the margin, on that page's
-// shade from the left (and along the top), with no pool of shade of their own
+const STAY = { lockup: { x: 0, y: 0, scale: 1 }, line: { scale: 1 }, pool: { scaleX: 1, opacity: 1 }, shade: { autoAlpha: 0 } }
+// over the trees on the left, on Residences' shade from the left (and along the top), with no pool of
+// shade of its own
 const POOL_GONE = { scaleX: 1, opacity: 0 }
-// how far in from the lockup's left edge a line of it starts, as laid out (its transforms aside)
-const inset = (el, lockup) => {
-  let x = 0
-  for (let n = el; n && n !== lockup; n = n.offsetParent) x += n.offsetLeft
-  return x
-}
 
 /*
  * Where the name settles: in the patch of open sky (LANDING.sky) that comes first, where it fits there
@@ -51,31 +45,30 @@ function settleAt(screen, pane, lockup) {
   const spots = LANDING.sky.flatMap((sky) => {
     const [x0, y0] = at(sky.x0, sky.y0)
     const [x1, y1] = at(sky.x1, sky.y1)
-    // (going out to the margin, it has all the room from there to the patch's far side, over the trees)
-    const l = sky.edge === 'left' ? parseFloat(pad.paddingLeft) : Math.max(x0 + air, parseFloat(pad.paddingLeft))
+    // (going out over the trees, it has all the room from the margin to the patch's far side)
+    const l = sky.centre ? parseFloat(pad.paddingLeft) : Math.max(x0 + air, parseFloat(pad.paddingLeft))
     const r = Math.min(x1 - air, W - parseFloat(pad.paddingRight))
     const t = Math.max(y0 + air, parseFloat(pad.paddingTop))
     const b = Math.min(y1 - air, H - parseFloat(pad.paddingBottom))
     if (r <= l || b <= t) return []
     const k = Math.min(1, (r - l) / w, (b - t) / h)
-    // in the middle of its patch, or out to the screen's margin on that side
-    const x = sky.edge === 'left' ? parseFloat(pad.paddingLeft) : l + (r - l - w * k) / 2
-    return [{ k, first: sky.first && k >= sky.first, edge: sky.edge, x, y: t + (b - t - h * k) * sky.v }]
+    if (!sky.centre) return [{ k, first: sky.first && k >= sky.first, x: l + (r - l - w * k) / 2, y: t + (b - t - h * k) * sky.v }]
+    // or centred on a point of the screen (kept inside its margins)
+    const [cx, cy] = [Math.max(W * sky.centre[0], l + (w * k) / 2), Math.min(Math.max(H * sky.centre[1], parseFloat(pad.paddingTop) + (h * k) / 2), H - parseFloat(pad.paddingBottom) - (h * k) / 2)]
+    return [{ k, first: sky.first && k >= sky.first, trees: true, x: cx - (w * k) / 2, y: cy - (h * k) / 2 }]
   })
   const best = spots.find((p) => p.first) ?? spots.reduce((a, p) => (p.k > a.k ? p : a), { k: 0 })
   if (best.k < SMALLEST) return STAY
   // the small line shrinks less than the name, so it stays readable, up to the name's width
   const line = Math.max(1, Math.min(1 / best.k, w / lockup.querySelector('[data-line]').offsetWidth))
-  const flush = best.edge === 'left'
-  return { lockup: { x: best.x - left, y: best.y - top, scale: best.k }, line: { scale: line }, pool: flush ? POOL_GONE : POOL_OUT, shade: { autoAlpha: flush ? 1 : 0 }, align: flush }
+  return { lockup: { x: best.x - left, y: best.y - top, scale: best.k }, line: { scale: line }, pool: best.trees ? POOL_GONE : POOL_OUT, shade: { autoAlpha: best.trees ? 1 : 0 } }
 }
 
 /**
  * Home: the towers rising over the forest, the intro film's last shot, filling the screen behind the
  * name, and the dock below for the way around. The mark, the name and the line come up together in the
- * middle of the screen (where the film's logo lands), then glide away to the left margin, over the
- * trees, at the height of the open sky there, setting themselves flush left as Residences' words are,
- * as that page's shade from the left comes up behind them.
+ * middle of the screen (where the film's logo lands), then glide away to the left, over the trees,
+ * still set one above another on their middle, as Residences' shade from the left comes up behind them.
  */
 export default function Landing() {
   const root = useRef(null)
@@ -94,11 +87,6 @@ export default function Landing() {
     const go = { duration: SETTLE.duration, ease: 'power3.inOut' }
     gsap.set(lockup.current, { transformOrigin: '0 0' })
     gsap.set(line.current, { transformOrigin: '50% 0' })
-    // set flush left, each of the mark, the two words and the line slides from the middle to the lockup's
-    // left edge as it goes (the line then grows from its left end)
-    const lines = () => root.current.querySelectorAll('[data-align]')
-    tl.to(lines(), { ...go, x: (i, el) => (get().align ? -inset(el, lockup.current) : 0) }, SETTLE.at)
-    tl.call(() => gsap.set(line.current, { transformOrigin: get().align ? '0 0' : '50% 0' }), null, SETTLE.at)
     tl.to(lockup.current, { ...go, x: () => get().lockup.x, y: () => get().lockup.y, scale: () => get().lockup.scale, onComplete: () => (state.current.settled = true) }, SETTLE.at)
     tl.to(line.current, { ...go, scale: () => get().line.scale }, SETTLE.at)
     tl.to(pool.current, { ...go, scaleX: () => get().pool.scaleX, opacity: () => get().pool.opacity }, SETTLE.at)
@@ -112,8 +100,7 @@ export default function Landing() {
       const place = () => {
         const to = where()
         gsap.set(lockup.current, { transformOrigin: '0 0', ...to.lockup })
-        gsap.set(line.current, { transformOrigin: to.align ? '0 0' : '50% 0', ...to.line })
-        root.current.querySelectorAll('[data-align]').forEach((el) => gsap.set(el, { x: to.align ? -inset(el, lockup.current) : 0 }))
+        gsap.set(line.current, { transformOrigin: '50% 0', ...to.line })
         gsap.set(pool.current, to.pool)
         gsap.set(shade.current, to.shade)
       }
@@ -155,22 +142,16 @@ export default function Landing() {
           <div ref={pool} aria-hidden="true" className="home-pool pointer-events-none absolute -inset-x-full inset-y-[-45%] -z-10" />
           {/* the intro film's logo lands here, so while it runs the mark stands still for it */}
           <div data-home-mark data-in={filmRunning() ? undefined : true} className="w-[clamp(2.75rem,7vh,4.25rem)] text-gold">
-            <div data-align>
-              <Mark />
-            </div>
+            <Mark />
           </div>
           {/* just the mark, the name and the tagline: the small white line carries a soft forest glow,
               for where the shade leaves it over the sky */}
           <h1 className="display mt-[3vh] text-[clamp(3rem,min(13vw,13vh),8.5rem)] leading-[0.92] font-light tracking-[0.03em]">
-            <span data-in className="block">
-              <span data-align className="inline-block">Urban</span>
-            </span>
-            <span data-in className="block">
-              <span data-align className="inline-block">Reserve</span>
-            </span>
+            <span data-in className="block">Urban</span>
+            <span data-in className="block">Reserve</span>
           </h1>
           {/* its wide tracking also trails the last letter, so the line is drawn back by as much to centre */}
-          <p ref={line} data-line data-align data-in className="mt-[2.2vh] mr-[-0.42em] text-[max(0.7rem,9.5px)] font-medium tracking-[0.42em] text-ivory/90 uppercase [text-shadow:0_1px_2px_rgb(13_35_29/0.9),0_0_14px_rgb(13_35_29/0.8)]">{BRAND.tagline}</p>
+          <p ref={line} data-line data-in className="mt-[2.2vh] mr-[-0.42em] text-[max(0.7rem,9.5px)] font-medium tracking-[0.42em] text-ivory/90 uppercase [text-shadow:0_1px_2px_rgb(13_35_29/0.9),0_0_14px_rgb(13_35_29/0.8)]">{BRAND.tagline}</p>
         </div>
       </div>
     </section>

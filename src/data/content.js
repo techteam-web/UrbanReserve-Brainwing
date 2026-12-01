@@ -41,13 +41,14 @@ export const LANDING = {
   image: img('building-day'),
   size: [4800, 2700],
   // the open sky in the picture, as fractions of it, where the name settles after its entrance clear
-  // of the towers. The sky on the left, between the big tree and the towers, sets its size and height
-  // wherever the name keeps nearly half its size there (the client's choice, Nov 2026), and `edge:
-  // 'left'` then takes it to the screen's left margin, over the trees, with a shade behind it (30 Nov
-  // 2026); elsewhere it takes the patch that keeps it largest: the strip by the towers, or the top right.
-  // `v` is where in the patch it sits, from its top (0) to its foot (1).
+  // of the towers. The sky on the left, between the big tree and the towers, sets its size wherever the
+  // name keeps nearly half its size there (the client's choice, Nov 2026), and `centre` then sets it
+  // over the trees on the left, its middle at that point of the screen (as fractions of it), with a
+  // shade from the left behind it (the client's sketch, 1 Dec 2026); elsewhere it takes the patch that
+  // keeps it largest: the strip by the towers, or the top right. `v` is where in the patch it sits,
+  // from its top (0) to its foot (1).
   sky: [
-    { x0: 0.315, y0: 0.15, x1: 0.56, y1: 0.45, v: 0.45, first: 0.42, edge: 'left' },
+    { x0: 0.315, y0: 0.15, x1: 0.56, y1: 0.45, v: 0.45, first: 0.42, centre: [0.178, 0.51] },
     // the strip just left of the towers, under the tree's top leaves (the sky left on a tablet held upright)
     { x0: 0.45, y0: 0.18, x1: 0.565, y1: 0.6, v: 0.3 },
     { x0: 0.775, y0: 0.03, x1: 1, y1: 0.6, v: 0.2 },
