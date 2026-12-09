@@ -5,6 +5,8 @@ import { afterTransition, holdIntro } from '../app/gate'
 import { SITE } from '../data/content'
 import { mapStyle, prefetch, ROUTE_LAYERS, routeReveal } from './style'
 import { createReserve } from './scene'
+import { createCity } from './city/scene'
+import { clearOfPlot } from './city/config'
 import { createClouds } from './clouds'
 import { createBirds } from './birds'
 import { createDirector, heightScale } from './camera'
@@ -12,7 +14,7 @@ import { SUN } from './light'
 import { addNightTint, setMapNight } from './night'
 import { toLocal } from './geo'
 import { HOTSPOTS, PLACES, VIEWS, enu, isHood, kindOf, kindView, litPlaces, neighbourhoodBounds, placeIndex, placeLocal, placeView } from './stops'
-import { SOLIDS, TOWER_H } from './site'
+import { SOLIDS, TOWER_H, forest } from './site'
 import { Anchor, Badge, Hotspot, Pin, RouteLabel, Traveller } from './Markers'
 
 // the numbered points on the towers (see HOTSPOTS) keep the brochure's layout names; the Location page
@@ -77,7 +79,7 @@ export default function World({ stop, inset, night = false, hotspots = true, onS
     // Meanwhile MapLibre's workers start (on their own threads) and the first view's slowest tiles
     // download, ready for the map
     prewarm()
-    prefetch(SITE.at)
+    prefetch()
     // (a moment after it, so the curtain's last frame is painted first)
     afterTransition()
       .then(() => new Promise((r) => setTimeout(r, 80)))
@@ -224,7 +226,7 @@ export default function World({ stop, inset, night = false, hotspots = true, onS
       }
 
       // Loading, in weighted parts. The intro starts only once every part is in.
-      const PARTS = { style: 5, tiles: 25, models: 35, light: 15, sky: 15, warm: 5 }
+      const PARTS = { style: 5, tiles: 15, models: 25, city: 30, light: 10, sky: 10, warm: 5 }
       const got = {}
       // the last moment anything arrived: a model, the HDRI, a map tile
       let active = performance.now()
@@ -236,13 +238,23 @@ export default function World({ stop, inset, night = false, hotspots = true, onS
         reportProgress.current?.(Math.min(1, sum / 100), next)
       }
 
-      const reserve = createReserve({ places: PLACES, shadows: !lite(), onFrame, onProgress: progress })
-      const ground = (at = SITE.at) => map.queryTerrainElevation(at) ?? 0
+      // the reserve, on the Mira Road 3D city (city/), whose water stands in for the scene's own
+      const reserve = createReserve({ places: PLACES, shadows: !lite(), sea: false, ground: false, onFrame, onProgress: progress })
+      // the reserve's towers, podium and trees cast their shadows with the city's (scene metres)
+      const crown = (at, r) => Array.from({ length: 6 }, (_, i) => [at[0] + Math.cos((i / 6) * Math.PI * 2) * r, at[1] + Math.sin((i / 6) * Math.PI * 2) * r])
+      const casters = [
+        ...SOLIDS.map((s) => ({ ring: s.outline.map((p) => enu(...p)), h0: 0, h1: s.top, r: -s.top })),
+        ...forest().map((t) => ({ ring: crown(enu(...t.at), t.h * 0.28), h0: t.h * 0.4, h1: t.h, r: t.h * 0.28 })),
+      ]
+      const city = createCity(map, { before: 'night-tint', clear: clearOfPlot, casters })
+      // the ground's height (m) at a place: the city's hills once it has raised them, flat before
+      const groundAt = (at) => city.api.ground?.(at) ?? reserve.groundAt(at)
+      const ground = (at = SITE.at) => groundAt(at)
 
       const placeAnchors = () => {
         HOTSPOTS.forEach((h) => anchors.current.set(`hot-${h.id}`, [h.at[0], h.at[1], h.z]))
         anchors.current.set('badge', [0, 0, TOWER_H + 14])
-        PLACES.forEach((p, i) => anchors.current.set(`place-${i}`, [...placeLocal(p), reserve.groundAt(p.at)]))
+        PLACES.forEach((p, i) => anchors.current.set(`place-${i}`, [...placeLocal(p), groundAt(p.at)]))
       }
       placeAnchors()
 
@@ -328,7 +340,7 @@ export default function World({ stop, inset, night = false, hotspots = true, onS
 
       // A route in scene metres, sat on the terrain, with running lengths along it.
       function trackOf(path) {
-        const pts = path.map((at) => [...toLocal(SITE.at, at), reserve.groundAt(at)])
+        const pts = path.map((at) => [...toLocal(SITE.at, at), groundAt(at)])
         const cum = [0]
         for (let k = 1; k < pts.length; k++) cum.push(cum[k - 1] + Math.hypot(pts[k][0] - pts[k - 1][0], pts[k][1] - pts[k - 1][1]))
         return { pts, cum, len: cum.at(-1) }
@@ -372,9 +384,19 @@ export default function World({ stop, inset, night = false, hotspots = true, onS
 
       map.on('load', async () => {
         map.addLayer(reserve.layer, 'road-label')
-        // the moonlight over the flat map, under the warm layers (the track, the reserve's edge, the
-        // drives), which keep their colour after dark (see night.js)
-        addNightTint(map, 'track')
+        // the moonlight over the city and the flat map, under the routes and the reserve, which keep
+        // their colour after dark (see night.js); the city's own layers go in under it as it builds
+        addNightTint(map, 'routes-casing')
+        const STEPS = ['LOADING CITY DATA', 'RAISING HILLS', 'SHAPING THE COASTLINE', 'PLANTING TREES', 'CASTING SHADOWS', 'RAISING BUILDINGS', 'DONE']
+        const built = city
+          .build((step) => progress('city', Math.max(0, STEPS.indexOf(step)) / (STEPS.length - 1)))
+          .then(() => {
+            // the city's start-up sets the map's sky and light by day: the night, if it has fallen, again
+            if (dusk.k > 0) setMapNight(map, dusk.k)
+            placeAnchors()
+          })
+        // (a city that can't be built leaves the flat map, and says why)
+        built.catch((e) => console.error('[city]', e))
         // small screens start with the credits folded into their (i) button
         if (insetRef.current) map.getContainer().querySelector('.maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show')
         const director = createDirector(map)
@@ -420,7 +442,7 @@ export default function World({ stop, inset, night = false, hotspots = true, onS
           await frames(2)
           for (let calm = 0; calm < 2 && !gone; ) {
             await wait(200)
-            calm = !gone && ['vector', 'dem'].every((id) => map.isSourceLoaded(id)) ? calm + 1 : 0
+            calm = !gone && map.isSourceLoaded('vector') ? calm + 1 : 0
           }
         }
         progress('style')
@@ -429,9 +451,9 @@ export default function World({ stop, inset, night = false, hotspots = true, onS
         // part that fails (a model that won't download, say) is skipped rather than holding the page.
         const soft = (p) => Promise.resolve(p).catch(() => {})
         const tiles = settledView().then(() => progress('tiles'))
-        await until(Promise.all([soft(reserve.layer.ready), tiles]), 120000)
+        await until(Promise.all([soft(reserve.layer.ready), tiles, soft(built)]), 120000)
         if (gone) return
-        for (const part of ['tiles', 'models']) progress(part)
+        for (const part of ['tiles', 'models', 'city']) progress(part)
         reserve.settle()
         placeAnchors()
         // then rise high above the clouds and load the start of the descent, while the HDRI

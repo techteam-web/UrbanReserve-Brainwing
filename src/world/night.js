@@ -65,7 +65,6 @@ const LIGHT_TEXT = 'rgba(232, 238, 242, 0.82)'
 // set by hand: the blocks one deep slate-teal (by height they come out a dull maroon under the
 // moon), and the labels light
 const NIGHT_PAINT = {
-  buildings: { 'fill-extrusion-color': '#1c3440' },
   'place-label': { 'text-color': LIGHT_TEXT },
   'road-label': { 'text-color': LIGHT_TEXT },
 }
@@ -167,8 +166,18 @@ export function addNightTint(map, before) {
 export function setMapNight(map, k) {
   if (!day.has(map)) {
     const style = map.getStyle()
-    const layers = style.layers.filter((l) => !DRAPED.has(l.type) && l.type !== 'custom' && !l.id.startsWith('route'))
-    day.set(map, { layers: layers.map((l) => ({ id: l.id, paint: { ...l.paint } })), sky: style.sky, light: style.light, fresh: true })
+    // Only what is drawn after the moonlight is recoloured: whatever is under it (the map's own buildings,
+    // say) has it already. Its place is read from the map's full order, which has the custom layers in
+    // it (the style's own list leaves them out, so every layer was recoloured: the buildings went a deep
+    // blue twice over, and slowly, tile by tile, as their colour, set per building, is laid out again
+    // for every tile).
+    const order = map.getLayersOrder?.() ?? style.layers.map((l) => l.id)
+    const above = new Set(order.slice(order.indexOf('night-tint') + 1))
+    const layers = style.layers.filter((l) => above.has(l.id) && !DRAPED.has(l.type) && l.type !== 'custom' && !l.id.startsWith('route'))
+    // the map's light shades only its 3D buildings: it dims for the night only where some are drawn
+    // after the moonlight, or those under it went darker again
+    const lit = style.layers.some((l) => above.has(l.id) && l.type === 'fill-extrusion')
+    day.set(map, { layers: layers.map((l) => ({ id: l.id, paint: { ...l.paint } })), sky: style.sky, light: lit ? style.light : null, fresh: true })
   }
   const saved = day.get(map)
   for (const { id, paint } of saved.layers) {
