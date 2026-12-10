@@ -65,19 +65,23 @@ function loadHdri(url) {
 }
 
 // Parsed once and reused on later visits; each scene clones what it changes.
-const MODELS = ['urban', 'Tree-Variant-1', 'Tree-Variant-2', 'Tree-Variant-3', 'bird', 'FishingBoat', 'FishingBoat2', 'low_poly_fishing_boat-v1', 'Yatch1']
-let models
+// (the boats only where the scene has its own water)
+const MODELS = ['urban', 'Tree-Variant-1', 'Tree-Variant-2', 'Tree-Variant-3', 'bird']
+const BOATS = ['FishingBoat', 'FishingBoat2', 'low_poly_fishing_boat-v1', 'Yatch1']
+const models = new Map()
 // `onEach(done, total)` hears about every model as it arrives (at once on later visits)
-function loadModels(onEach) {
-  models ??= MODELS.map((n) => loader().loadAsync(`/models/${n}.glb`))
+function loadModels(names, onEach) {
+  const jobs = names.map((n) => {
+    if (!models.has(n)) {
+      const job = loader().loadAsync(`/models/${n}.glb`)
+      job.catch(() => models.delete(n))
+      models.set(n, job)
+    }
+    return models.get(n)
+  })
   let done = 0
-  models.forEach((p) => p.then(() => onEach?.(++done, MODELS.length), () => {}))
-  return Promise.all(models)
-    .then((list) => Object.fromEntries(MODELS.map((n, i) => [n, list[i]])))
-    .catch((e) => {
-      models = null
-      throw e
-    })
+  jobs.forEach((p) => p.then(() => onEach?.(++done, names.length), () => {}))
+  return Promise.all(jobs).then((list) => Object.fromEntries(names.map((n, i) => [n, list[i]])))
 }
 
 const KEEP = ['position', 'normal', 'uv']
@@ -190,9 +194,12 @@ function beam(radius, height, color, opacity, px = 3) {
  * The reserve as a MapLibre custom layer: three.js draws into the map's own WebGL context using a
  * camera rebuilt from MapLibre's matrices each frame. Scene units are metres, x east, y north,
  * z up, with the origin on the ground at SITE.at. Lit by the HDRI plus a matching sun.
- * `onProgress(part, fraction)` reports loading: 'models', then 'light' when the HDRI is in.
+ * `onProgress(part, fraction)` reports loading: 'models', then 'light' when the HDRI is in. `sea`
+ * false leaves out the scene's own water, bridges and boats, where the map draws its own (the city);
+ * `ground` false leaves out the ground the towers' shadow falls on, where the map casts it (the city's
+ * shadows, which a building in front of it hides: this scene's showed through them).
  */
-export function createReserve({ places, shadows = true, onFrame, onProgress }) {
+export function createReserve({ places, shadows = true, sea = true, ground: catches = true, onFrame, onProgress }) {
   const scene = new THREE.Scene()
   scene.environmentRotation.copy(ENV_ROTATION)
   const camera = new THREE.PerspectiveCamera()
@@ -218,18 +225,18 @@ export function createReserve({ places, shadows = true, onFrame, onProgress }) {
   // goes live and a few frames are drawn
   const warming = { waiting: [], started: false, live: false, frames: 0 }
   // downloads start straight away, alongside the map's own start-up
-  const assets = loadModels((done, total) => onProgress?.('models', done / total))
+  const assets = loadModels(sea ? [...MODELS, ...BOATS] : MODELS, (done, total) => onProgress?.('models', done / total))
   assets.catch(() => {}) // a failure surfaces through build(); this only stops an unhandled warning
   loadHdri(HDRI.url)
     .then((tex) => (disposed ? tex.dispose() : (env.hdr = tex)))
     .catch(() => (env.sky = true))
   // far water and towers fade into the same golden haze as the map
   scene.fog = new THREE.Fog('#b4c9dc', 14000, 60000)
-  const water = createWater()
-  scene.add(water.mesh)
+  const water = sea ? createWater() : { mesh: null, ready: Promise.resolve(), update() {}, settle() {}, setNight() {}, levelAt: () => 0 }
+  if (water.mesh) scene.add(water.mesh)
   // the bridges over it, which the map's own roads went under
-  const bridges = createBridges()
-  scene.add(bridges.group)
+  const bridges = sea ? createBridges() : { group: null, update() {}, settle() {}, setNight() {} }
+  if (bridges.group) scene.add(bridges.group)
   const mixers = []
   const flocks = []
 
@@ -255,10 +262,11 @@ export function createReserve({ places, shadows = true, onFrame, onProgress }) {
     sun.shadow.normalBias = 0.5
     sun.shadow.radius = 2.5
   }
-  // the ground for the shadows: wide enough for the towers' (about 280 m long in this low sun)
-  const shadowCatcher = new THREE.Mesh(new THREE.PlaneGeometry(900, 900), new THREE.ShadowMaterial({ opacity: 0.62, color: '#07120c' }))
+  // the ground for the shadows: wide enough for the towers' (about 280 m long in this low sun), as soft
+  // as the city's own around them
+  const shadowCatcher = new THREE.Mesh(new THREE.PlaneGeometry(900, 900), new THREE.ShadowMaterial({ opacity: 0.42, color: '#07120c' }))
   shadowCatcher.receiveShadow = true
-  scene.add(shadowCatcher)
+  if (catches) scene.add(shadowCatcher)
 
   // fx: a beam of light over the reserve, and a pulse at each chosen place
   const beacon = new THREE.Group()
@@ -370,6 +378,7 @@ export function createReserve({ places, shadows = true, onFrame, onProgress }) {
     addFlock(gltf.bird, { radius: 95, height: 72, period: 34, dir: -1, scale: 0.34, phase: 2.1 })
 
     // fishing boats on the creek and the sea, sized up a little so they read from the air
+    if (!sea) return map?.triggerRepaint()
     boats = createBoats({
       fishing: [prepareBoat(gltf.FishingBoat, 34), prepareBoat(gltf.FishingBoat2, 30), prepareBoat(gltf['low_poly_fishing_boat-v1'], 26)],
       yacht: [prepareBoat(gltf.Yatch1, 38, { draft: 0.25 })],
@@ -422,7 +431,7 @@ export function createReserve({ places, shadows = true, onFrame, onProgress }) {
       return
     }
     if (!env.filtering) return
-    if (!env.water) {
+    if (!env.water && water.mesh) {
       renderer.resetState()
       env.water = duskSky(env.pmrem, SUN_DIR)
       water.mesh.material.envMap = env.water.texture
@@ -457,9 +466,10 @@ export function createReserve({ places, shadows = true, onFrame, onProgress }) {
   // Sits the scene on the terrain once elevation tiles arrive; re-run as finer tiles load.
   function settle() {
     if (!map) return
+    // (a flat map, without the map's own terrain, stands the scene on the ground at 0)
     const e0 = map.queryTerrainElevation(SITE.at)
-    if (e0 == null) return
-    ground = e0
+    if (e0 == null && map.getTerrain()) return
+    ground = e0 ?? 0
     const m = MercatorCoordinate.fromLngLat(SITE.at, ground)
     const s = m.meterInMercatorCoordinateUnits()
     enu.makeTranslation(m.x, m.y, m.z).scale(new THREE.Vector3(s, -s, s))

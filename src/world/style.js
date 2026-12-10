@@ -1,49 +1,28 @@
 import { plotOutline, siteGeoJSON } from './site'
 import { PLACES } from './stops'
-import { SUN_AZ, SUN_EL } from './light'
+import { CITY_LIGHT, CITY_SKY, cityBuildings, cityGround } from './city/style'
 
 /*
- * A brand-coloured MapLibre style in the spirit of the brochure's location map: forest ground, sage
- * roads, gold arterials and a golden-hour sky. Uses MapTiler when VITE_MAPTILER_KEY is set,
- * otherwise the keyless OpenFreeMap tiles and AWS Terrarium elevation.
+ * The map's style: the Mira Road 3D city's look (city/style.js) under the reserve's own plot, routes
+ * and labels. Uses MapTiler's vector tiles when VITE_MAPTILER_KEY is set, otherwise the keyless
+ * OpenFreeMap ones (the city's scene reads OpenFreeMap's tiles itself either way).
  */
 const KEY = import.meta.env.VITE_MAPTILER_KEY
 
 const SOURCES = KEY
   ? {
       vector: { type: 'vector', url: `https://api.maptiler.com/tiles/v3/tiles.json?key=${KEY}` },
-      dem: { type: 'raster-dem', url: `https://api.maptiler.com/tiles/terrain-rgb-v2/tiles.json?key=${KEY}`, tileSize: 256 },
       glyphs: `https://api.maptiler.com/fonts/{fontstack}/{range}.pbf?key=${KEY}`,
     }
   : {
       vector: { type: 'vector', url: 'https://tiles.openfreemap.org/planet' },
-      dem: {
-        type: 'raster-dem',
-        tiles: ['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'],
-        encoding: 'terrarium',
-        tileSize: 256,
-        maxzoom: 14,
-        attribution: '<a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md">Mapzen Terrain</a>',
-      },
       glyphs: 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf',
     }
 
-/*
- * Starts the downloads the map's first view waits on, into the browser's cache, before the map
- * itself exists (while the page transition runs): the vector tiles' index, and the elevation
- * tiles around `at` that the arrival view loads. The elevation server is slow to answer (over a
- * second a tile), so they would otherwise hold the start of the map for seconds.
- */
-export function prefetch([lng, lat]) {
-  const get = (url) => fetch(url).catch(() => {})
-  get(SOURCES.vector.url)
-  const dem = SOURCES.dem.tiles?.[0]
-  if (!dem) return
-  const tile = (z) => [Math.floor(((lng + 180) / 360) * 2 ** z), Math.floor(((1 - Math.asinh(Math.tan((lat * Math.PI) / 180)) / Math.PI) / 2) * 2 ** z)]
-  for (const [z, r] of [[14, 1], [13, 1], [11, 0], [5, 0]]) {
-    const [x, y] = tile(z)
-    for (let dx = -r; dx <= r; dx++) for (let dy = -r; dy <= r; dy++) get(dem.replace('{z}', z).replace('{x}', x + dx).replace('{y}', y + dy))
-  }
+// Starts the download the map's first view waits on (the vector tiles' index) into the browser's
+// cache, before the map itself exists, while the page transition runs.
+export function prefetch() {
+  fetch(SOURCES.vector.url).catch(() => {})
 }
 
 // Daylight in the Rustomjee app's manner: pale land with soft natural greens, turquoise water on
@@ -87,29 +66,6 @@ export const ROAD_LOOKS = {
   rail: { color: '#7b8794', width: [10, 0.6, 16, 2.2], dash: [3, 2] },
 }
 
-function roads() {
-  const L = ROAD_LOOKS
-  const kinds = [
-    { id: 'path', filter: cls('path', 'track'), color: L.path.color, width: z(...L.path.width), dash: L.path.dash, min: L.path.min },
-    { id: 'minor', filter: cls('minor', 'service'), color: L.minor.color, width: z(...L.minor.width), min: L.minor.min },
-    { id: 'street', filter: cls('tertiary', 'secondary'), color: L.street.color, width: z(...L.street.width) },
-    { id: 'primary', filter: cls('primary'), color: L.primary.color, width: z(...L.primary.width) },
-    { id: 'trunk', filter: cls('trunk', 'motorway'), color: L.trunk.color, width: z(...L.trunk.width) },
-  ]
-  return kinds.flatMap((k) => {
-    const base = {
-      type: 'line',
-      source: 'vector',
-      'source-layer': 'transportation',
-      minzoom: k.min ?? 0,
-      filter: ['all', k.filter, ['!=', ['get', 'brunnel'], 'tunnel']],
-      layout: { 'line-cap': 'round', 'line-join': 'round' },
-    }
-    const layers = [{ ...base, id: `road-${k.id}`, paint: { 'line-color': k.color, 'line-width': k.width, ...(k.dash && { 'line-dasharray': k.dash }) } }]
-    return layers
-  })
-}
-
 // Road routes from the reserve to each place; World picks which ones show.
 export const ROUTE_LAYERS = { all: ['routes-casing', 'routes'], active: ['route-glow', 'route-active-casing', 'route-active'] }
 
@@ -142,108 +98,54 @@ export function mapStyle() {
   // OSM buildings that overlap the plot are hidden so the reserve's own towers stand alone.
   const plot = { type: 'Polygon', coordinates: [plotOutline()] }
   const route = routes()
+  // the reserve's own ground: its plot, courts, pond, drive and running track, with its gold edge
+  const site = [
+    { id: 'plot', type: 'fill', source: 'site', filter: ['==', ['get', 'kind'], 'plot'], paint: { 'fill-color': C.plot } },
+    { id: 'court', type: 'fill', source: 'site', filter: ['==', ['get', 'kind'], 'court'], paint: { 'fill-color': '#cfc7b2' } },
+    { id: 'pond', type: 'fill', source: 'site', filter: ['==', ['get', 'kind'], 'pond'], paint: { 'fill-color': C.pond } },
+    {
+      id: 'drive',
+      type: 'line',
+      source: 'site',
+      filter: ['==', ['get', 'kind'], 'drive'],
+      layout: { 'line-cap': 'round', 'line-join': 'round' },
+      paint: { 'line-color': C.drive, 'line-width': z(14, 1, 17, 7, 20, 50) },
+    },
+    {
+      id: 'track',
+      type: 'line',
+      source: 'site',
+      filter: ['==', ['get', 'kind'], 'track'],
+      layout: { 'line-join': 'round' },
+      paint: { 'line-color': C.track, 'line-width': z(14, 0.6, 17, 3.5, 20, 26) },
+    },
+    {
+      id: 'plot-edge',
+      type: 'line',
+      source: 'site',
+      filter: ['==', ['get', 'kind'], 'plot'],
+      layout: { 'line-join': 'round' },
+      paint: { 'line-color': C.gold, 'line-width': z(12, 1, 17, 2.5), 'line-opacity': 0.85 },
+    },
+  ]
+  // The Mira Road 3D city (city/): its ground, water, roads and buildings, which its scene fills out
+  // with its own buildings, trees, hills, water and traffic (World adds those). It raises its own
+  // hills, so the map itself is flat.
   return {
     version: 8,
     glyphs: SOURCES.glyphs,
     sources: {
       vector: SOURCES.vector,
-      dem: SOURCES.dem,
-      // the hillshade's own copy of the elevation, kept coarse: it only shades, and must not hold up loading
-      relief: { ...SOURCES.dem, maxzoom: 11 },
       site: { type: 'geojson', data: siteGeoJSON() },
       routes: route.source,
     },
-    // the Rustomjee app's pale blue sky and haze (#7fa4c9)
-    sky: {
-      'sky-color': '#7fa4c9',
-      'horizon-color': '#c6d8e6',
-      'fog-color': '#b4c9dc',
-      'sky-horizon-blend': 0.7,
-      'horizon-fog-blend': 0.75,
-      'fog-ground-blend': 0.55,
-      'atmosphere-blend': 0,
-    },
-    light: { anchor: 'map', position: [1.4, SUN_AZ, 90 - SUN_EL], color: '#ffffff', intensity: 0.42 },
-    terrain: { source: 'dem', exaggeration: 1.35 },
+    sky: CITY_SKY,
+    light: CITY_LIGHT,
     layers: [
-      { id: 'ground', type: 'background', paint: { 'background-color': C.ground } },
-      {
-        id: 'landcover',
-        type: 'fill',
-        source: 'vector',
-        'source-layer': 'landcover',
-        filter: cls('wood', 'grass', 'wetland', 'farmland'),
-        paint: { 'fill-color': ['match', ['get', 'class'], 'wood', C.wood, 'wetland', C.wetland, C.park], 'fill-opacity': 0.9 },
-      },
-      { id: 'park', type: 'fill', source: 'vector', 'source-layer': 'park', paint: { 'fill-color': C.park, 'fill-opacity': 0.75 } },
-      {
-        id: 'relief',
-        type: 'hillshade',
-        source: 'relief',
-        paint: {
-          'hillshade-shadow-color': '#7d8a86',
-          'hillshade-highlight-color': '#ffffff',
-          'hillshade-accent-color': '#a7b0a8',
-          'hillshade-exaggeration': 0.35,
-          'hillshade-illumination-direction': SUN_AZ,
-        },
-      },
-      { id: 'water', type: 'fill', source: 'vector', 'source-layer': 'water', paint: { 'fill-color': C.water } },
-      // the shore as a band of sand: the water (drawn in 3D over the map) covers its inner half
-      { id: 'water-edge', type: 'line', source: 'vector', 'source-layer': 'water', paint: { 'line-color': C.sand, 'line-width': z(10, 2, 13, 6, 16, 22), 'line-blur': z(10, 1, 16, 6) } },
-      { id: 'waterway', type: 'line', source: 'vector', 'source-layer': 'waterway', paint: { 'line-color': C.water, 'line-width': z(10, 0.8, 16, 4) } },
-      ...roads(),
-      {
-        id: 'rail',
-        type: 'line',
-        source: 'vector',
-        'source-layer': 'transportation',
-        filter: cls('rail', 'transit'),
-        paint: { 'line-color': ROAD_LOOKS.rail.color, 'line-width': z(...ROAD_LOOKS.rail.width), 'line-dasharray': ROAD_LOOKS.rail.dash },
-      },
-      { id: 'plot', type: 'fill', source: 'site', filter: ['==', ['get', 'kind'], 'plot'], paint: { 'fill-color': C.plot } },
-      { id: 'court', type: 'fill', source: 'site', filter: ['==', ['get', 'kind'], 'court'], paint: { 'fill-color': '#cfc7b2' } },
-      { id: 'pond', type: 'fill', source: 'site', filter: ['==', ['get', 'kind'], 'pond'], paint: { 'fill-color': C.pond } },
-      {
-        id: 'drive',
-        type: 'line',
-        source: 'site',
-        filter: ['==', ['get', 'kind'], 'drive'],
-        layout: { 'line-cap': 'round', 'line-join': 'round' },
-        paint: { 'line-color': C.drive, 'line-width': z(14, 1, 17, 7, 20, 50) },
-      },
-      {
-        id: 'track',
-        type: 'line',
-        source: 'site',
-        filter: ['==', ['get', 'kind'], 'track'],
-        layout: { 'line-join': 'round' },
-        paint: { 'line-color': C.track, 'line-width': z(14, 0.6, 17, 3.5, 20, 26) },
-      },
-      {
-        id: 'plot-edge',
-        type: 'line',
-        source: 'site',
-        filter: ['==', ['get', 'kind'], 'plot'],
-        layout: { 'line-join': 'round' },
-        paint: { 'line-color': C.gold, 'line-width': z(12, 1, 17, 2.5), 'line-opacity': 0.85 },
-      },
+      ...cityGround('vector'),
+      ...site,
+      cityBuildings('vector', ['>', ['distance', plot], 8]),
       ...route.layers,
-      {
-        id: 'buildings',
-        type: 'fill-extrusion',
-        source: 'vector',
-        'source-layer': 'building',
-        minzoom: 13,
-        filter: ['>', ['distance', plot], 8],
-        paint: {
-          'fill-extrusion-color': '#f3f3f0',
-          'fill-extrusion-height': ['coalesce', ['get', 'render_height'], 8],
-          'fill-extrusion-base': ['coalesce', ['get', 'render_min_height'], 0],
-          'fill-extrusion-opacity': z(13, 0, 14, 0.97),
-          'fill-extrusion-vertical-gradient': true,
-        },
-      },
       {
         id: 'road-label',
         type: 'symbol',
