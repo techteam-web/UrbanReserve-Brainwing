@@ -94,3 +94,16 @@ export function Badge() {
     </div>
   )
 }
+
+// A locality's name on the map, as the map's own labels were: small capitals, widely spaced, on a halo
+export function MapLabel({ name, big, night }) {
+  return (
+    <span
+      className={`block -translate-x-1/2 -translate-y-1/2 whitespace-nowrap font-sans uppercase transition-colors duration-1000 font-medium ${big ? 'text-[13px] tracking-[0.3em]' : 'text-[11px] tracking-[0.24em]'} ${
+        night ? 'text-ivory/80 [text-shadow:0_0_3px_rgb(6_13_20/0.9),0_0_8px_rgb(6_13_20/0.6)]' : 'text-[#2c3a4a] [text-shadow:0_0_2px_rgb(255_255_255/0.95),0_0_6px_rgb(255_255_255/0.8)]'
+      }`}
+    >
+      {name}
+    </span>
+  )
+}

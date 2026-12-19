@@ -52,7 +52,12 @@ const PanoramaViewer = forwardRef(function PanoramaViewer({ scenes, active, auto
     })
     // the scene last shown from each group
     state.current = { viewer, sceneFor, last: {} }
+    // its box can change size without the window doing so (a card going full screen): keep the
+    // picture fitted to it
+    const fit = new ResizeObserver(() => viewer.updateSize())
+    fit.observe(host.current)
     return () => {
+      fit.disconnect()
       state.current = {}
       viewer.destroy()
     }

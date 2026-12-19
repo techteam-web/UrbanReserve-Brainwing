@@ -45,11 +45,12 @@ function settleAt(screen, pane, lockup) {
   const spots = LANDING.sky.flatMap((sky) => {
     const [x0, y0] = at(sky.x0, sky.y0)
     const [x1, y1] = at(sky.x1, sky.y1)
-    // (going out over the trees, it has all the room from the margin to the patch's far side)
+    // (going out over the trees, on its shade, it has all the room from the margin to the patch's far
+    // side, and the screen's height, so it stays large, as the client asked, Dec 2026)
     const l = sky.centre ? parseFloat(pad.paddingLeft) : Math.max(x0 + air, parseFloat(pad.paddingLeft))
     const r = Math.min(x1 - air, W - parseFloat(pad.paddingRight))
-    const t = Math.max(y0 + air, parseFloat(pad.paddingTop))
-    const b = Math.min(y1 - air, H - parseFloat(pad.paddingBottom))
+    const t = sky.centre ? parseFloat(pad.paddingTop) : Math.max(y0 + air, parseFloat(pad.paddingTop))
+    const b = sky.centre ? H - parseFloat(pad.paddingBottom) : Math.min(y1 - air, H - parseFloat(pad.paddingBottom))
     if (r <= l || b <= t) return []
     const k = Math.min(1, (r - l) / w, (b - t) / h)
     if (!sky.centre) return [{ k, first: sky.first && k >= sky.first, x: l + (r - l - w * k) / 2, y: t + (b - t - h * k) * sky.v }]
@@ -141,7 +142,7 @@ export default function Landing() {
           {/* a soft pool of forest shade under the words, which goes where they go */}
           <div ref={pool} aria-hidden="true" className="home-pool pointer-events-none absolute -inset-x-full inset-y-[-45%] -z-10" />
           {/* the intro film's logo lands here, so while it runs the mark stands still for it */}
-          <div data-home-mark data-in={filmRunning() ? undefined : true} className="w-[clamp(2.75rem,7vh,4.25rem)] text-gold">
+          <div data-home-mark data-in={filmRunning() ? undefined : true} className="w-[clamp(3.5rem,10vh,6.5rem)] text-gold">
             <Mark />
           </div>
           {/* just the mark, the name and the tagline: the small white line carries a soft forest glow,

@@ -7,7 +7,6 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 // the glTF-only Draco decoder, as URLs Vite can serve in dev and fingerprint in the build
 import dracoJs from 'three/examples/jsm/libs/draco/gltf/draco_wasm_wrapper.js?url'
 import dracoWasm from 'three/examples/jsm/libs/draco/gltf/draco_decoder.wasm?url'
-import { MercatorCoordinate } from './maplibre'
 import { reduced } from '../gsap/gsapConfig'
 import { SITE } from '../data/content'
 import { forest, PONDS } from './site'
@@ -17,6 +16,7 @@ import { paintFacade } from './facade'
 import { rotate, toLngLat, toLocal } from './geo'
 import { HDRI, SUN, SUN_AZ } from './light'
 import { createBoats, createWater, prepareBoat } from './water'
+import { HAZE } from './map/model'
 
 const RAD = Math.PI / 180
 const SUN_DIR = new THREE.Vector3(...SUN)
@@ -205,9 +205,9 @@ export function createReserve({ places, shadows = true, sea = true, ground: catc
   const camera = new THREE.PerspectiveCamera()
   camera.matrixAutoUpdate = false
   camera.matrixWorldAutoUpdate = false
-  const enu = new THREE.Matrix4()
   const clip = new THREE.Matrix4()
-  const tmp = { P: new THREE.Matrix4(), V: new THREE.Matrix4(), S: new THREE.Matrix4() }
+  // the stage's frame stands on sea level; this scene's on the ground at the reserve
+  const lift = new THREE.Matrix4()
   const pose = { clip, inverse: new THREE.Matrix4(), eye: camera.position, camera, time: 0 }
   const state = { landmarks: [], beacon: 0, beaconTarget: 0 }
   // `sky` asks for the stand-in sky, needed only if the HDRI can't be had; `pmrem` prefilters them
@@ -231,7 +231,7 @@ export function createReserve({ places, shadows = true, sea = true, ground: catc
     .then((tex) => (disposed ? tex.dispose() : (env.hdr = tex)))
     .catch(() => (env.sky = true))
   // far water and towers fade into the same golden haze as the map
-  scene.fog = new THREE.Fog('#b4c9dc', 14000, 60000)
+  scene.fog = new THREE.Fog(HAZE, 14000, 60000)
   const water = sea ? createWater() : { mesh: null, ready: Promise.resolve(), update() {}, settle() {}, setNight() {}, levelAt: () => 0 }
   if (water.mesh) scene.add(water.mesh)
   // the bridges over it, which the map's own roads went under
@@ -470,9 +470,8 @@ export function createReserve({ places, shadows = true, sea = true, ground: catc
     const e0 = map.queryTerrainElevation(SITE.at)
     if (e0 == null && map.getTerrain()) return
     ground = e0 ?? 0
-    const m = MercatorCoordinate.fromLngLat(SITE.at, ground)
-    const s = m.meterInMercatorCoordinateUnits()
-    enu.makeTranslation(m.x, m.y, m.z).scale(new THREE.Vector3(s, -s, s))
+    lift.makeTranslation(0, 0, ground)
+    if (held) held.position.z = -ground
     const plan = (x, y) => toLngLat(SITE.at, ...rotate([x, y], SITE.heading))
     let top = 0
     for (const mesh of state.trees ?? []) {
@@ -491,19 +490,22 @@ export function createReserve({ places, shadows = true, sea = true, ground: catc
     placePulses()
   }
 
+  // the stage's camera (stage.js), moved onto this scene's ground; the haze, as over Rustomjee's map,
+  // clears the first couple of kilometres (or the view's own middle, from further off) and thickens
+  // over the next eight or nine
   function syncCamera(args) {
-    clip.fromArray(args.defaultProjectionData.mainMatrix).multiply(enu)
-    const P = tmp.P.fromArray(args.projectionMatrix)
-    const V = tmp.V.copy(P).invert().multiply(clip)
-    const e = V.elements
-    const k = Math.hypot(e[0], e[1], e[2])
-    V.premultiply(tmp.S.makeScale(1 / k, 1 / k, 1 / k))
-    camera.matrixWorldInverse.copy(V)
-    camera.matrixWorld.copy(V).invert()
+    camera.matrixWorldInverse.copy(args.view).multiply(lift)
+    camera.matrixWorld.copy(camera.matrixWorldInverse).invert()
     camera.position.setFromMatrixPosition(camera.matrixWorld)
-    camera.projectionMatrix.copy(P).multiply(tmp.S.makeScale(k, k, k))
-    camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert()
+    camera.projectionMatrix.copy(args.proj)
+    camera.projectionMatrixInverse.copy(args.proj).invert()
+    clip.multiplyMatrices(args.proj, camera.matrixWorldInverse)
     pose.inverse.copy(clip).invert()
+    // (from high up, as over the airport's route, the haze sets back further, or the far end of the
+    // route would be lost in it; the views over the neighbourhood keep theirs as they were)
+    scene.fog.near = Math.max(1800, args.distance * 1.1 + Math.max(0, args.distance - 6000) * 0.4)
+    scene.fog.far = scene.fog.near + Math.max(8500, args.distance)
+    // (the map's own edge fades into the haze where it lies: model.js, edgeFade, and the water's)
   }
 
   const approach = (key, target, dt, rate = 3) => (state[key] += (target - state[key]) * Math.min(1, dt * rate))
@@ -562,6 +564,9 @@ export function createReserve({ places, shadows = true, sea = true, ground: catc
       updateEnvironment()
       renderer.resetState()
       renderer.setViewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight)
+      // (the stage leaves the clearing to the scene: the haze's colour, behind the sky)
+      renderer.setClearColor(scene.fog.color, 1)
+      renderer.clear()
       if (warming.waiting.length && !warming.started) {
         // Every material's program at once, behind the preloader. Where the browser can, the
         // driver compiles them in parallel off the main thread.
@@ -594,9 +599,33 @@ export function createReserve({ places, shadows = true, sea = true, ground: catc
     },
   }
 
+  // what is added to the scene from outside it (the map, its routes, the sky), held on sea level
+  let held = null
   return {
     layer,
     settle,
+    add(...objects) {
+      if (!held) {
+        held = new THREE.Group()
+        held.position.z = -ground
+        scene.add(held)
+      }
+      held.add(...objects)
+    },
+    // Leafy trees about the neighbourhood (each { at: [x, y], z, h, rot, kind }, in the stage's frame),
+    // of the reserve's own kinds, lit with it. Their shadows are in the map's ground already.
+    async plantTrees(items) {
+      const gltf = await assets
+      if (disposed || !items.length) return
+      const kinds = ['Tree-Variant-1', 'Tree-Variant-2', 'Tree-Variant-3'].map((n) => unitModel(gltf[n]))
+      const meshes = kinds.map((model, k) => {
+        const mesh = instanced(model, items.filter((t) => t.kind === k))
+        mesh.castShadow = false
+        mesh.receiveShadow = false
+        return mesh
+      })
+      this.add(...meshes)
+    },
     // the HDRI and the water's ripples are in
     lit: Promise.all([lit, water.ready]),
     // compiles every shader, then shows the scene; resolves once a few frames have been drawn
@@ -630,5 +659,15 @@ export function createReserve({ places, shadows = true, sea = true, ground: catc
   }
 }
 
-const DAY = { sun: new THREE.Color('#fff3e2'), fog: new THREE.Color('#b4c9dc') }
+// The haze comes in as the air's does, over Rustomjee's map: a little from the start, thickening
+// steadily into the distance (three's own fog starts slowly and closes in all at once near its end,
+// which left the far ground clear up to a band of flat haze, its edge a line), and whole a little
+// before its end: all that lies near the horizon then is the one colour, the sky's there too (the far
+// sea, whole, stood out as a pale line over land still a shade short of it). Every material's.
+THREE.ShaderChunk.fog_fragment = THREE.ShaderChunk.fog_fragment.replace(
+  'float fogFactor = smoothstep( fogNear, fogFar, vFogDepth );',
+  'float fogFactor = 1.0 - pow( 1.0 - clamp( ( vFogDepth - fogNear ) / ( ( fogFar - fogNear ) * 0.85 ), 0.0, 1.0 ), 1.8 );',
+)
+
+const DAY = { sun: new THREE.Color('#fff3e2'), fog: new THREE.Color(HAZE) }
 const NIGHT = { sun: new THREE.Color('#9fb4ff'), fog: new THREE.Color('#0b1a21'), window: new THREE.Color('#ffb766') }

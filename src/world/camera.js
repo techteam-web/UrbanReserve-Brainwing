@@ -1,22 +1,35 @@
 import { gsap, reduced } from '../gsap/gsapConfig'
-import { MercatorCoordinate } from './maplibre'
-import { distance, lerp, turn } from './geo'
+import { MercatorCoordinate } from './mercator'
+import { lerp, turn } from './geo'
 
 const inOut = gsap.parseEase('power2.inOut')
-const travelEase = gsap.parseEase('power3.inOut')
 const sineInOut = gsap.parseEase('sine.inOut')
 const RAD = Math.PI / 180
 
-// How far the cursor leans the camera, in degrees: bearing for left/right, a touch of pitch.
-const LOOK = { bearing: 6, pitch: 1.5 }
+// How far the cursor slides the view, as a share of the camera's distance (Rustomjee's map: 35 units
+// at some 2 km)
+const PARALLAX = 0.017
+// a move's smoothing (s): the camera eases towards each new view as Rustomjee's camera-controls do
+const GLIDE = 1.2
 
 /*
  * The camera's height above the middle of the view at zoom 0, in metres: at any zoom it is
- * `heightScale(...) / 2 ** zoom`. MapLibre's field of view is fixed (36.87°), so the camera sits
- * 1.5 viewport heights from the centre and its distance grows with the viewport.
+ * `heightScale(...) / 2 ** zoom`. The stage's camera sits a fixed number of viewport heights from the
+ * centre (its lens's), so its distance grows with the viewport.
  */
 export function heightScale(map, lat, pitch) {
-  return (1.5 * map.getContainer().clientHeight * 40075016.686 * Math.cos(lat * RAD) * Math.cos(pitch * RAD)) / 512
+  return ((map.distanceFactor ?? 1.5) * map.getContainer().clientHeight * 40075016.686 * Math.cos(lat * RAD) * Math.cos(pitch * RAD)) / 512
+}
+
+// Unity's SmoothDamp: a critically damped spring from `cur` towards `goal`, its speed kept in `vel[k]`
+function damp(cur, goal, vel, k, T, dt) {
+  const w = 2 / T
+  const x = w * dt
+  const e = 1 / (1 + x + 0.48 * x * x + 0.235 * x * x * x)
+  const change = cur - goal
+  const step = ((vel[k] ?? 0) + w * change) * dt
+  vel[k] = ((vel[k] ?? 0) - w * step) * e
+  return goal + (change + step) * e
 }
 
 // Cubic Hermite from y0 to y1 over s in 0..1, leaving with slope m0 and arriving with m1.
@@ -27,10 +40,10 @@ function hermite(s, y0, y1, m0, m1) {
 }
 
 /*
- * The only camera on the Location map, after the Rustomjee app's: stops fly it (climbing out over
- * long hops, banking through the turn), a slow orbit keeps it turning at rest, a drag turns it round
- * by hand (the orbit waits, then eases back in), and the cursor leans it gently left and right. All
- * of it is composed into one jumpTo per frame.
+ * The only camera on the Location map, as Rustomjee's map's: each stop glides it smoothly to its view
+ * (eased like camera-controls, which that map uses), a steady orbit keeps it turning at rest, a drag
+ * turns it round by hand (the orbit waits, then eases back in), and the cursor slides the view a
+ * little after it. All of it is composed into one jumpTo per frame.
  */
 export function createDirector(map) {
   const cam = {
@@ -69,7 +82,7 @@ export function createDirector(map) {
 
   // Dragging across the map turns the view round its centre (degrees per pixel); not mid-flight,
   // and not before the scene is on show.
-  const TURN = 0.22
+  const TURN = 0.28
   const surface = map.getCanvasContainer()
   surface.style.touchAction = 'none'
   const onDown = (e) => {
@@ -108,6 +121,7 @@ export function createDirector(map) {
     const ease = Math.min(1, dt * 3)
     look.x += (look.tx - look.x) * ease
     look.y += (look.ty - look.y) * ease
+    if (glide) glideStep(dt)
     if (orbit && !flight && !drag) {
       orbitAge += dt
       const k = Math.min(1, orbitAge / 3) // ease into the orbit
@@ -120,11 +134,14 @@ export function createDirector(map) {
     const view = {
       center: cam.center,
       zoom: cam.zoom,
-      pitch: Math.max(0, Math.min(82, cam.pitch - look.y * LOOK.pitch)),
-      bearing: cam.bearing + look.x * LOOK.bearing,
+      pitch: Math.max(0, Math.min(82, cam.pitch)),
+      bearing: cam.bearing,
       roll: cam.roll,
       elevation: cam.elevation,
     }
+    // the cursor's slide, in metres at the camera's distance
+    const d = map.view?.distance ?? 0
+    map.setOffset?.(look.x * PARALLAX * d, look.y * PARALLAX * d)
     const key = `${view.center}|${view.zoom.toFixed(5)}|${view.pitch.toFixed(4)}|${view.bearing.toFixed(4)}|${view.roll.toFixed(4)}|${view.elevation.toFixed(2)}`
     if (key === last) return
     last = key
@@ -132,47 +149,48 @@ export function createDirector(map) {
   }
   gsap.ticker.add(tick)
 
-  function fly(to, { duration, hop, spin = 0, onDone } = {}) {
+  /*
+   * A glide to `to`: the centre (across the map's plane), zoom, pitch, bearing (the short way round,
+   * plus `spin`) and height each ease towards it as a critically damped spring, so it sets off
+   * briskly and settles softly, never overshooting. Done when it has all but arrived.
+   */
+  let glide = null
+  function fly(to, { spin = 0, onDone } = {}) {
     flight?.kill()
+    flight = null
     drag = null
     orbit = 0
-    const from = { ...cam }
-    const m0 = MercatorCoordinate.fromLngLat(from.center)
-    const m1 = MercatorCoordinate.fromLngLat(to.center)
-    const dist = distance(from.center, to.center)
-    // climb high enough to see both ends of a long hop: above the clouds for cross-town moves
-    const apex = Math.min(from.zoom, to.zoom, 15.6 - Math.log2(Math.max(dist, 250) / 500))
-    const lift = hop ?? Math.max(dist < 400 ? 0.45 : 0, Math.min(from.zoom, to.zoom) - apex)
-    const db = turn(from.bearing, to.bearing) + spin
-    // longer for a higher climb, a wider turn and a bigger change of zoom
-    const time = duration ?? Math.min(4.5, Math.max(1.6, 1.1 + lift * 0.45 + Math.abs(db) / 200 + Math.abs(to.zoom - from.zoom) * 0.15))
-    const settle = settled(to, onDone)
-
     if (reduced()) {
       place(to)
-      settle()
+      settled(to, onDone)()
       return
     }
-
-    const s = { t: 0 }
-    flight = gsap.to(s, {
-      t: 1,
-      duration: time,
-      ease: 'none',
-      onUpdate() {
-        const e = inOut(s.t)
-        const c = lift > 1 ? travelEase(s.t) : e
-        const bump = Math.sin(Math.PI * e)
-        cam.center = new MercatorCoordinate(lerp(m0.x, m1.x, c), lerp(m0.y, m1.y, c), 0).toLngLat().toArray()
-        cam.zoom = lerp(from.zoom, to.zoom, e) - lift * bump
-        cam.pitch = Math.max(0, lerp(from.pitch, to.pitch, e) - Math.min(32, lift * 8) * bump)
-        cam.bearing = from.bearing + db * e
-        // bank into the turn like a drone would
-        cam.roll = lerp(from.roll, 0, e) + Math.sign(db) * Math.min(7, Math.abs(db) / 14) * bump
-        cam.elevation = lerp(from.elevation, to.elevation ?? 0, e)
-      },
-      onComplete: settle,
-    })
+    const m = MercatorCoordinate.fromLngLat(to.center)
+    const c = MercatorCoordinate.fromLngLat(cam.center)
+    glide = {
+      to,
+      onDone,
+      goal: { x: m.x, y: m.y, zoom: to.zoom, pitch: to.pitch, bearing: cam.bearing + turn(cam.bearing, to.bearing) + spin, roll: 0, elevation: to.elevation ?? 0 },
+      at: { x: c.x, y: c.y },
+      vel: {},
+    }
+    // (a stand-in for the flight while it glides: drags wait for it)
+    flight = { kill: () => (glide = null) }
+  }
+  function glideStep(dt) {
+    const { goal, at, vel } = glide
+    at.x = damp(at.x, goal.x, vel, 'x', GLIDE, dt)
+    at.y = damp(at.y, goal.y, vel, 'y', GLIDE, dt)
+    for (const k of ['zoom', 'pitch', 'bearing', 'roll', 'elevation']) cam[k] = damp(cam[k], goal[k], vel, k, GLIDE, dt)
+    cam.center = new MercatorCoordinate(at.x, at.y, 0).toLngLat().toArray()
+    // arrived: within a few centimetres of the centre and a hair of the rest
+    const metres = Math.hypot(at.x - goal.x, at.y - goal.y) / MercatorCoordinate.fromLngLat(cam.center).meterInMercatorCoordinateUnits()
+    if (metres < 0.3 && Math.abs(cam.zoom - goal.zoom) < 0.002 && Math.abs(cam.pitch - goal.pitch) < 0.05 && Math.abs(cam.bearing - goal.bearing) < 0.05) {
+      const { to, onDone } = glide
+      glide = null
+      flight = null
+      settled(to, onDone)()
+    }
   }
 
   /*

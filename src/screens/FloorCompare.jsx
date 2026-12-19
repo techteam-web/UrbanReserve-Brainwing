@@ -2,12 +2,13 @@ import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { useIntro } from '../hooks/useIntro'
 import { useNav } from '../app/nav'
 import { decodeImages } from '../app/decode'
-import { compareQuery, configOf, facingOf, floorName, floorsOf, ROOM_ORDER, roomsLine, VIEW_LOOK } from '../data/content'
+import { COMPARE_LOOK, compareQuery, configOf, facingOf, floorName, floorsOf, ROOM_ORDER, roomsLine } from '../data/content'
 import { areasOf, ROOM_KINDS } from '../data/rooms'
 import { finder, keepPicked } from '../data/finder'
 import { SCENES } from '../data/scenes'
 import { Segmented } from '../components/ui'
 import KeyPlan from '../components/KeyPlan'
+import ViewRadar from '../components/ViewRadar'
 import { CloseButton, Pill } from '../components/Pill'
 import PlanSheet from './PlanSheet'
 
@@ -19,10 +20,10 @@ const TABS = [
 ]
 const HOW_MANY = ['', '', 'two', 'three']
 const COLUMNS = { 2: 'lg:grid-cols-2', 3: 'lg:grid-cols-3' }
-// Each view looks the way its home does, tilted a little down (Marzipano's pitch is positive below
-// the horizon) so the city below fills most of it, as a picture rather than a panorama: it can't be
-// turned (see PanoramaViewer's `still`).
-const LOOK = VIEW_LOOK
+// Each view looks the way its home does, just below the horizon (Marzipano's pitch is positive below
+// the horizon) so the buildings and skyline round it show more than the ground, as a picture rather
+// than a panorama: it can't be turned (see PanoramaViewer's `still`).
+const LOOK = COMPARE_LOOK
 
 // The homes' names (all in one tower, so the plan's name is enough)
 const namesOf = (homes) => homes.map((h) => h.unit.label)
@@ -256,8 +257,28 @@ export function ComparePlans({ homes }) {
   )
 }
 
-// The third step: from each home, the one way it looks out, at the height of a floor picked for all of
-// them, as still pictures side by side, all in the tower on offer.
+// One floor's button, to pick the height the views are seen from.
+function FloorButton({ n, on, onClick }) {
+  return (
+    <button
+      onClick={onClick}
+      aria-pressed={on}
+      aria-label={floorName(n)}
+      className={`label grid size-[clamp(2.6rem,5.2vh,3.2rem)] shrink-0 place-items-center rounded-full border text-[max(0.64rem,9.5px)] tracking-[0.06em] transition-colors duration-300 active:scale-95 ${
+        on ? 'border-forest-900 bg-forest-900 text-ivory' : 'border-forest-900/20 bg-white/60 text-forest-900 hover:border-forest-900/70 hover:bg-white'
+      }`}
+    >
+      {n}
+    </button>
+  )
+}
+
+/*
+ * The third step: the one way each home looks out, as still pictures one above the other (the client,
+ * Dec 2026: wide strips show more of the view than pictures side by side), at the height of one floor
+ * picked for all of them, in the tower on offer. (One home seen from two floors is compared on its
+ * floor's plan, in a card over it: see FloorPlan.)
+ */
 export function CompareViews({ homes }) {
   const root = useRef(null)
   const { go } = useNav()
@@ -276,7 +297,7 @@ export function CompareViews({ homes }) {
   return (
     <section ref={root} className="screen bg-paper text-forest-900">
       <div className="safe pane h-full">
-        <div className="flex min-h-full flex-col gap-[2.2vh] pb-[calc(var(--watermark-h)+1rem)] lg:h-full">
+        <div className="flex min-h-full flex-col gap-[2vh] pb-[calc(var(--watermark-h)+1rem)] lg:h-full">
           <Head homes={homes} step="Views">
             <Pill onClick={() => go('residences', compareQuery(homes))}>
               <span aria-hidden="true">←</span> Unit plans
@@ -287,53 +308,43 @@ export function CompareViews({ homes }) {
           <div data-in role="group" aria-label="The height of the views" className="flex flex-wrap items-center gap-x-5 gap-y-2">
             <p className="label text-[max(0.58rem,9px)] tracking-[0.2em] text-ink/60">At the height of floor</p>
             <div className="flex flex-wrap gap-1.5">
-              {floorsOf(homes[0].tower.id).map((f) => {
-                const on = f.id === floorId
-                return (
-                  <button
-                    key={f.id}
-                    onClick={() => pickFloor(f.id)}
-                    aria-pressed={on}
-                    aria-label={floorName(f.id)}
-                    className={`label grid size-[clamp(2.6rem,5.2vh,3.2rem)] place-items-center rounded-full border text-[max(0.64rem,9.5px)] tracking-[0.06em] transition-colors duration-300 active:scale-95 ${
-                      on ? 'border-ember bg-ember text-white' : 'border-forest-900/20 bg-white/60 text-forest-900 hover:border-forest-900/70 hover:bg-white'
-                    }`}
-                  >
-                    {f.id}
-                  </button>
-                )
-              })}
+              {floorsOf(homes[0].tower.id).map((f) => (
+                <FloorButton key={f.id} n={f.id} on={f.id === floorId} onClick={() => pickFloor(f.id)} />
+              ))}
             </div>
           </div>
 
-          <div className={`grid gap-[clamp(1.4rem,1.8vw,2.25rem)] lg:min-h-0 lg:flex-1 lg:grid-rows-[minmax(0,1fr)_auto] lg:gap-y-0 ${COLUMNS[homes.length]}`}>
+          <div className="flex flex-col gap-[clamp(0.8rem,1.6vh,1.25rem)] lg:min-h-0 lg:flex-1">
             {homes.map((h, i) => (
-              <figure key={i} data-in className="flex min-h-0 flex-col lg:row-span-2 lg:grid lg:grid-rows-subgrid">
-                <div
-                  role="img"
-                  aria-label={`The outlook of ${names[i]} from ${h.tower.label}, at the height of the ${floorName(h.floor.id).toLowerCase()}`}
-                  className="relative h-[min(64vh,34rem)] overflow-hidden rounded-[1.1rem] bg-forest-900 ring-1 ring-forest-900/10 select-none lg:h-auto lg:min-h-0 lg:flex-1"
-                >
+              <figure
+                key={i}
+                data-in
+                className="relative h-[min(42vh,26rem)] shrink-0 overflow-hidden rounded-[1.1rem] bg-forest-900 ring-1 ring-forest-900/10 select-none lg:h-auto lg:min-h-0 lg:flex-1"
+              >
+                <div role="img" aria-label={`The outlook of ${names[i]} from ${h.tower.label}, at the height of the ${floorName(h.floor.id).toLowerCase()}`} className="absolute inset-0">
                   <Suspense fallback={null}>
                     <PanoramaViewer still scenes={SCENES} active={h.floor.key} autorotate={false} facing={looks[i]} />
                   </Suspense>
                 </div>
-                <figcaption className="mt-[1.3vh]">
+                <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(120%_90%_at_0%_0%,rgb(9_26_20/0.6),transparent_55%)]" />
+
+                <figcaption className="pointer-events-none absolute left-[clamp(0.75rem,1.4vw,1.25rem)] top-[clamp(0.6rem,1.4vh,1rem)] text-ivory [text-shadow:0_1px_12px_rgb(0_0_0/0.55)]">
                   <p className="flex items-baseline gap-2.5">
-                    <span className="display text-[clamp(1.25rem,2.7vh,1.9rem)] text-forest-900">{h.unit.label}</span>
-                    <span className="label text-[max(0.56rem,8.5px)] tracking-[0.14em] text-ember-deep">{configOf(h.unit).label}</span>
+                    <span className="display text-[clamp(1.15rem,2.6vh,1.8rem)]">{h.unit.label}</span>
+                    <span className="label text-[max(0.56rem,8.5px)] tracking-[0.14em] text-gold-lit">{configOf(h.unit).label}</span>
                   </p>
-                  <p className="label mt-1.5 text-[max(0.55rem,8.5px)] tracking-[0.14em] text-ink/55">
+                  <p className="label mt-1 text-[max(0.55rem,8.5px)] tracking-[0.14em] text-ivory/70">
                     From {h.tower.label} · {h.floor.height} m up, the {floorName(h.floor.id).toLowerCase()}
                   </p>
                 </figcaption>
+
+                <ViewRadar unit={h.unit} className="pointer-events-none absolute right-[clamp(0.6rem,1.2vw,1rem)] top-[clamp(0.6rem,1.2vh,1rem)] size-[clamp(3.4rem,9vh,5.5rem)] drop-shadow-[0_10px_22px_rgb(0_0_0/0.45)]" />
               </figure>
             ))}
           </div>
 
           <p data-in className="max-w-5xl text-[max(0.72rem,10.5px)] leading-relaxed text-ink/55">
-            Drone photographs taken where each tower stands, at the height of the chosen floor, and turned the way each home looks out. They show its outlook, not the exact view from inside the
-            home.
+            Drone photographs taken where the tower stands, at the height of the chosen floor, and turned the way each home looks out. They show its outlook, not the exact view from inside the home.
           </p>
         </div>
       </div>

@@ -35,14 +35,13 @@ function Stage() {
 }
 
 function Watermark() {
-  const { route } = useNav()
   return (
     <img
       src="/brainwing-watermark.webp"
       alt=""
       aria-hidden="true"
       draggable="false"
-      className={`watermark ${route === 'overview' ? 'watermark-lift' : ''}`}
+      className="watermark"
     />
   )
 }

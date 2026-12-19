@@ -11,7 +11,7 @@ import { KINDS, PLACES, isHood, kindIndices, kindOf, placeIndex } from '../world
 const World = lazy(() => import('../world/World'))
 
 // a kind of place, singular
-const TYPE = { school: 'School', hospital: 'Hospital', mall: 'Shopping', club: 'Club', road: 'Connectivity' }
+const TYPE = { school: 'School', hospital: 'Hospital', mall: 'Shopping', club: 'Club', road: 'Connectivity', airport: 'Airport' }
 const kindLabel = (type) => KINDS.find(([t]) => t === type)?.[1] ?? type
 
 // Phones and portrait tablets stack the page; the map then frames its subject above the sheet. A
@@ -29,28 +29,6 @@ const onSideways = watch(SIDEWAYS)
 const STACKED_INSET = { top: 0.18, bottom: 0.5 }
 const SIDEWAYS_INSET = { top: 0.12, bottom: 0.18, left: 0.46 }
 const SLATE = { '--color-forest-950': '#18222d', '--color-forest-900': '#1f2b38', '--color-forest-800': '#2a3a4a' }
-
-function ModeSwitch({ hood, onChange, className = '' }) {
-  return (
-    <div role="tablist" className={`relative grid grid-cols-2 rounded-full border border-ivory/15 bg-forest-950/40 p-1 backdrop-blur-md ${className}`}>
-      <span className={`absolute inset-y-1 left-1 w-[calc(50%-0.25rem)] rounded-full bg-gold transition-transform duration-700 ease-[cubic-bezier(.16,1,.3,1)] ${hood ? 'translate-x-full' : ''}`} />
-      {[
-        ['The Reserve', false],
-        ['Neighbourhood', true],
-      ].map(([label, h]) => (
-        <button
-          key={label}
-          role="tab"
-          aria-selected={hood === h}
-          onClick={() => onChange(h)}
-          className={`label relative z-10 whitespace-nowrap rounded-full px-4 py-2.5 text-[0.62rem] transition-colors duration-500 [@media(max-height:32rem)]:px-2 [@media(max-height:32rem)]:py-2 [@media(max-height:32rem)]:tracking-[0.1em] ${hood === h ? 'text-forest-950' : 'text-ivory/70 hover:text-ivory'}`}
-        >
-          {label}
-        </button>
-      ))}
-    </div>
-  )
-}
 
 // Day or night over the map (night.js): a sun and a moon, the one on show filled
 function DayNight({ night, onChange, className = '' }) {
@@ -281,8 +259,7 @@ function PlaceCard({ stop, onClose }) {
 
 // What the preloader is waiting on, named after the next loading part World reports.
 const LOADING = {
-  style: 'Mapping the neighbourhood',
-  tiles: 'Mapping the neighbourhood',
+  map: 'Mapping the neighbourhood',
   models: 'Planting the forest',
   light: 'Lighting the scene',
   sky: 'Rising above the clouds',
@@ -339,16 +316,16 @@ function Preloader({ show, progress, next }) {
 }
 
 /**
- * The Location page: the neighbourhood as a 3D map. It opens on every place around the reserve
- * with its travel time. A kind of place (schools, hospitals, ...) lights all of them up together,
- * with their road routes; one place flies there and shows its drive. The Reserve mode brings the
- * camera back over the towers themselves.
+ * The Location page, as Rustomjee's map: the neighbourhood as a 3D model, opening close over the
+ * towers as the camera circles them. A kind of place (schools, hospitals, ...) from the bar shows
+ * all of them together, with their drives; one place glides there and shows its card. Overview
+ * brings the camera back round the towers.
  */
 export default function Location() {
   const root = useRef(null)
   const [stop, setStop] = useState('neighbourhood')
   const [world, setWorld] = useState('loading')
-  const [loading, setLoading] = useState({ progress: 0, next: 'style' })
+  const [loading, setLoading] = useState({ progress: 0, next: 'map' })
   const onProgress = useCallback((progress, next) => setLoading({ progress, next }), [])
   // day, or night over the map (the Day/Night switch beside the mode)
   const [night, setNight] = useState(false)
@@ -385,7 +362,6 @@ export default function Location() {
     setStop(next)
     if (next.startsWith('place-') || !isHood(next)) setOpen(null)
   }, [])
-  const mode = (h) => go(h ? 'neighbourhood' : 'reserve')
   // the card comes in only for a place picked
   const picked = placeIndex(stop) >= 0
   const card = <PlaceCard stop={stop} onClose={() => go(`kind-${PLACES[placeIndex(stop)].type}`)} />
@@ -429,7 +405,6 @@ export default function Location() {
               <span className="overflow-hidden">Two towers in a private forest, minutes from schools, hospitals, malls and the Western Express Highway.</span>
             </p>
             <div data-in className="mt-[3.2vh] flex w-max items-center gap-2">
-              <ModeSwitch hood={hood} onChange={mode} />
               <DayNight night={night} onChange={setNight} className="shrink-0" />
             </div>
           </div>
@@ -464,7 +439,6 @@ export default function Location() {
         <div data-in className="pointer-events-auto relative">
           <h2 className="display text-[clamp(1.6rem,7vw,2.6rem)] font-normal [text-shadow:0_1px_12px_rgb(13_35_29/0.7)] landscape:hidden">{LOCATION.heading}</h2>
           <div className="mt-3 flex max-w-sm items-center gap-2 landscape:mt-0">
-            <ModeSwitch hood={hood} onChange={mode} className="flex-1" />
             <DayNight night={night} onChange={setNight} className="shrink-0" />
           </div>
         </div>

@@ -7,13 +7,13 @@ gsap.registerPlugin(Observer)
 
 /**
  * A run of slides inside `root` (each a `[data-slide]`, all but the first rendered inside
- * `data-defer`): paged with the controls above the dock (DeckPager), the arrow keys or a swipe,
- * never the wheel (a trackpad's flick ran them on by themselves). They only move when asked, and
+ * `data-defer`): paged with the controls above the dock (DeckPager), the arrow keys or a swipe
+ * (with `drag`, a mouse dragged across the slide too, for a deck without the controls), never the wheel (a trackpad's flick ran them on by themselves). They only move when asked, and
  * the last leads back round to the first. The new slide fades up over the old one, which stays
  * still beneath it, and its words wait until the old ones have all but gone.
  * Returns the slide on show and the controls, { go(n), next(), prev() }.
  */
-export function useDeck(root, count) {
+export function useDeck(root, count, { drag = false } = {}) {
   const cur = useRef(0)
   const until = useRef(0)
   const [idx, setIdx] = useState(0)
@@ -55,7 +55,7 @@ export function useDeck(root, count) {
       nav.current = { go, next, prev }
 
       // a horizontal swipe only, so a phone's panes still scroll up and down
-      Observer.create({ target: root.current, type: 'touch', tolerance: 40, lockAxis: true, onLeft: () => next(), onRight: () => prev() })
+      Observer.create({ target: root.current, type: drag ? 'touch,pointer' : 'touch', tolerance: 40, lockAxis: true, onLeft: () => next(), onRight: () => prev() })
 
       const onKey = (e) => {
         if (e.key === 'ArrowRight' || e.key === 'PageDown') next()

@@ -66,30 +66,68 @@ export const OVERVIEW = {
     // the Location page's words for the reserve; the Overview keeps to its headings
     body: 'Welcome to an unparalleled forest sanctuary where elegant design, immersive landscapes, and the restorative power of nature redefine the future of urban living.',
     image: img('forest'),
+    // (the client's figures, Dec 2026: six homes a floor with six lifts, a parking space for every home)
     stats: [
       { value: '40', label: 'Storeys' },
       { value: '2', label: 'Towers' },
-      { value: '40+', label: 'Amenities' },
-      { value: '4', label: 'Level parking' },
+      { value: '50', label: 'Amenities' },
+      { value: '6', label: 'Apartments · 6 lifts' },
+      { value: '448', label: 'Car parks · 1 per flat' },
     ],
   },
   // The architect, over two pages as Rustomjee's features give theirs. First his message, as
-  // Rustomjee's chairman gives his: his portrait (a still from Aludecor's film on KPA's 36 Turner Road,
-  // youtube.com/watch?v=ppW5fppGCF8, at 6:00, which names him "Ar. Kaushik Patel, Principal Architect,
-  // KPA, Mumbai") beside his message (sent by the client, Nov 2026) in his own words, signed.
+  // Rustomjee's chairman gives his: his portrait beside his message (sent by the client, Nov 2026) in
+  // his own words, signed. The portrait is the one the team lead picked (18 Dec 2026), in black and
+  // white as every portrait on these pages is; `aspect` is its own shape.
   architect: {
-    eyebrow: 'Message from our architect',
+    eyebrow: 'Message from our principal architect',
     name: 'Ar. Kaushik Patel',
     role: 'Principal Architect · KPA, Mumbai',
-    image: img('architect-kp'),
+    image: img('team-kaushik-patel'),
+    aspect: 1135 / 1600,
     message: [
       'Urban Reserve is designed around a simple idea: a calm home with the city within reach. Mira Road East is at a changing point, and the project is meant to mark it.',
       'Two staggered towers avoid a single block and read as a pair, which creates a new skyline point for the neighbourhood. Close to the ground, we have tried to create a sense of green, so residents come home from the greens and not from the street.',
       'Height gives views and openness. The greens give calm and a sense of belonging. Together they make a home that feels like a reserve within the city.',
     ],
   },
-  // Then his vision, laid out as the landscape vision is: a heading, his line, and two short
-  // paragraphs drawn from his message, beside the two towers he describes.
+  // the landscape architect's, laid out as the architect's is, the other way round (his words and
+  // portrait as the team lead sent them, 18 Dec 2026)
+  landscapeArchitect: {
+    eyebrow: 'Message from our landscape architect',
+    name: 'Ar. Hrishikesh Phadke',
+    role: 'Landscape Architect',
+    image: img('team-hrishikesh-phadke'),
+    aspect: 1596 / 1600,
+    message: [
+      'Through over 25 years of working in landscape architecture, I believe that designing landscapes goes beyond creating visually appealing outdoor spaces.',
+      'It is about understanding the relationship between nature, architecture and people, while creating sustainable environments that enhance the way people experience and interact with spaces over time.',
+    ],
+  },
+  // the strategic partners, together on one page (the team lead, 18 Dec 2026): each with his portrait,
+  // his role and his thoughts (theirs as sent, the spelling put right)
+  partners: {
+    title: 'Strategic Partners',
+    people: [
+      {
+        name: 'Ajitesh Vishwakarma',
+        role: 'Product Strategy, Planning & Marketing',
+        image: img('team-ajitesh-vishwakarma'),
+        aspect: 1066 / 1600,
+        thought: 'Through these 9 years of working, I’ve learned how essential it is to clearly understand the importance of consistent company growth, deploying strategies to ensure a smooth process.',
+      },
+      {
+        name: 'Jitendra Vishwakarma',
+        role: 'Sales Strategy & Planning',
+        image: img('team-jitendra-vishwakarma'),
+        aspect: 1167 / 1600,
+        thought: 'With 17 years of experience behind his expertise in turnkey interior design projects, his insight is simple: “Believe that a quality product can sell itself, and map out a strategy at KHPL to enhance the sales process.”',
+      },
+    ],
+  },
+  // Then his vision: a heading, his line, and two short paragraphs drawn from his message, over the
+  // two towers he describes (the landscape elevation, across the whole screen, as the client asked,
+  // Dec 2026; the day one until a dusk one comes in landscape too)
   vision: {
     eyebrow: "Architect's Vision",
     title: ['A Reserve', 'within the City'],
@@ -98,7 +136,7 @@ export const OVERVIEW = {
       'Two staggered towers read as a pair rather than a single block: a new point on the skyline of Mira Road East.',
       'Close to the ground, green comes first, so residents come home from the greens and not from the street. Height gives views and openness; the greens give calm and a sense of belonging.',
     ],
-    image: img('building-dusk'),
+    image: img('building-day'),
   },
   // the client's landscape vision (Nov 2026), in its own words, cut down to two short paragraphs
   landscape: {
@@ -172,9 +210,13 @@ export const PLAN_UP = (177 * Math.PI) / 180
 
 // The way a home looks out, as the panorama viewer's `facing`.
 export const facingOf = ({ faces }) => ({ group: 'towers', angle: PLAN_UP + (faces * Math.PI) / 180 })
-// How a home's view is framed where it is shown as a still picture (the comparison of views, and
-// "View from this home"): a little below the horizon, and wide.
+// How a home's view is framed where it is shown as a still picture ("View from this home"): a little
+// below the horizon, and wide.
 export const VIEW_LOOK = { pitch: 0.2, fov: 1.35 }
+// and where two or three views are compared: tilted up nearer the horizon and a little narrower, so
+// they show the buildings and the skyline round the home more than the ground below it (the client,
+// Dec 2026)
+export const COMPARE_LOOK = { pitch: 0.05, fov: 1.2 }
 
 // A home's rooms: [name, size], with sizes as its drawing prints them and the largest of a kind first.
 const ROOMS_3BHK = [
@@ -273,7 +315,8 @@ export const UNITS = [
   { id: '4', label: 'Flat 4', type: '2 BHK', flats: [4], plan: unitPlan('flat-4'), aspect: 2756 / 2156, rooms: rooms2bhk(`7'1" × 4'9"`) },
   { id: '5', label: 'Flat 5', type: '2 BHK', flats: [5], plan: unitPlan('flat-5'), aspect: 2756 / 2156, rooms: rooms2bhk(`7'1" × 4'9"`) },
   { id: '6', label: 'Flat 6', type: '2 BHK', flats: [6], plan: unitPlan('flat-6'), aspect: 2756 / 2156, rooms: rooms2bhk(`4'7" × 7'9"`) },
-  { id: '1-2', label: 'Jodi 1 + 2', type: 'Jodi', about: '5 bedrooms + study', flats: [1, 2], plan: unitPlan('jodi-1-2'), aspect: 3604 / 1507, rooms: ROOMS_JODI_12 },
+  // the client sells it as a 6 BHK + study (Dec 2026): its drawing marks five bedrooms, a study and a dresser
+  { id: '1-2', label: 'Jodi 1 + 2', type: 'Jodi', about: '6 BHK + study', bhk: 6, flats: [1, 2], plan: unitPlan('jodi-1-2'), aspect: 3604 / 1507, rooms: ROOMS_JODI_12 },
   { id: '3-4', label: 'Jodi 3 + 4', type: 'Jodi', about: '4 bedrooms + study', flats: [3, 4], plan: unitPlan('jodi-3-4'), aspect: 3604 / 1521, rooms: ROOMS_JODI_34 },
   { id: '5-6', label: 'Jodi 5 + 6', type: 'Jodi', about: '4 bedrooms + study', flats: [5, 6], plan: unitPlan('jodi-5-6'), aspect: 3604 / 1521, rooms: ROOMS_JODI_34 },
 ].map((u) => ({
@@ -285,11 +328,12 @@ export const UNITS = [
 
 /*
  * What the unit finder sorts the homes by, all read off their rooms: the bedrooms (a jodi adds a
- * study), the rooms some homes have and others don't, and the flats of the floor a home takes up.
+ * study; a home's `bhk`, where the client counts it otherwise than its drawing, overrides the count),
+ * the rooms some homes have and others don't, and the flats of the floor a home takes up.
  */
-export const bedroomsOf = (unit) => unit.rooms.filter(([name]) => name.startsWith('Bedroom')).length
+export const bedroomsOf = (unit) => unit.bhk ?? unit.rooms.filter(([name]) => name.startsWith('Bedroom')).length
 export const hasRoom = (unit, room) => unit.rooms.some(([name]) => name === room)
-export const CONFIGS = [2, 3, 4, 5].map((n) => ({ id: n, label: `${n} BHK${n > 3 ? ' + study' : ''}` }))
+export const CONFIGS = [2, 3, 4, 6].map((n) => ({ id: n, label: `${n} BHK${n > 3 ? ' + study' : ''}` }))
 export const configOf = (unit) => CONFIGS.find((c) => c.id === bedroomsOf(unit))
 export const FEATURES = ['Study', 'Powder toilet', 'Dresser', 'Utility', 'Dry yard'].map((room) => ({ id: room, label: room }))
 // "3 bedrooms · 3 toilets + powder · 2 balconies"
@@ -329,7 +373,7 @@ export const AMENITY_LEVELS = [
       // a render with no place marked on the plan comes in the run of pictures only
       { image: img('r-amphitheatre'), label: 'Forest amphitheatre' },
       // the renders sent on 17 Nov 2026 (without watermarks)
-      { image: img('r-gate'), label: 'Entrance gate & water feature' },
+      { image: img('r-gate'), label: 'Grand Entrance' },
     ],
     list: [
       'Jogging & walking tracks',
@@ -354,12 +398,12 @@ export const AMENITY_LEVELS = [
     plan: img('plan-edeck'),
     aspect: 1618 / 1173,
     photos: [
-      { image: img('r-pool'), label: 'Infinity pool & deck', at: [48.1, 23.7] },
       { image: img('r-gym'), label: 'Gymnasium', at: [29.1, 24.8] },
       { image: img('r-games'), label: 'Open game area', at: [63, 48.9] },
       { image: img('r-lounge'), label: 'Open lounge area', at: [74.9, 44] },
       { image: img('r-steam'), label: 'Steam' },
-      { image: img('r-pool-deck'), label: 'Pool deck' },
+      // the pool on the plan opens the new pool render (15 Dec 2026), which took the infinity pool's place
+      { image: img('r-pool-deck'), label: 'Pool deck', at: [48.1, 23.7] },
       { image: img('r-kids'), label: 'Children’s play area' },
       { image: img('r-court'), label: 'Pickle-ball court' },
       { image: img('r-podium-view'), label: 'The podium from a home' },
@@ -385,7 +429,6 @@ export const AMENITY_LEVELS = [
     body: 'From sport and leisure to health and rejuvenation, the common amenities are curated for every age and every pace of life.',
     photos: [
       { image: img('r-amphitheatre'), label: 'Forest amphitheatre' },
-      { image: img('r-pool'), label: 'Swimming pool' },
       { image: img('r-steam'), label: 'Steam' },
       { image: img('r-games'), label: 'Games room' },
       { image: img('r-pool-deck'), label: 'Swimming pool & kids’ pool' },
@@ -459,6 +502,10 @@ export const LOCATION = {
         { name: 'Wockhardt Hospital', type: 'hospital', at: gmaps('19.2842599, 72.8621903') },
       ],
     },
+    // Mumbai's airport, Terminal 2 (the client, Dec 2026), down the Western Express Highway: 21 km off,
+    // past the 25 km square, on the map's outer ring. The minutes are an estimate of the usual drive,
+    // for the client to confirm.
+    { mins: 45, places: [{ name: 'Mumbai Airport (T2)', type: 'airport', at: gmaps('19.0989, 72.8742') }] },
   ],
 }
 
