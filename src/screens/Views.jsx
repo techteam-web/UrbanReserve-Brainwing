@@ -1,15 +1,18 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { useIntro } from '../hooks/useIntro'
 import { useNav } from '../app/nav'
-import { facingOf, FLOOR_PLANS, TOP_VIEW, TOWERS, towerFloor } from '../data/content'
+import { facingOf, FLOOR_PLANS, ON_SALE, TOP_VIEW, TOWERS, towerFloor } from '../data/content'
 import { SCENES } from '../data/scenes'
 import { Toggle } from '../components/ui'
 
+// Only Tower B's views are shown (the client, Dec 2026): it is the tower on sale
+const TOWER = TOWERS.find((t) => t.id === ON_SALE)
+
 const PanoramaViewer = lazy(() => import('../components/PanoramaViewer'))
 
-// the floor nearest an elevation, so switching tower keeps the visitor at the same height
+// the floor nearest an elevation (a home's, opened from its floor plan)
 const nearest = (floors, height) => floors.reduce((a, b) => (Math.abs(b.height - height) < Math.abs(a.height - height) ? b : a))
-// The towers and the top view take turns in one place in the panel, so swapping them keeps its size
+// The floors and the top view take turns in one place in the panel, so swapping them keeps its size
 // and the toggle above them where it is.
 const layer = (shown) => `[grid-area:1/1] transition-[opacity,visibility] duration-700 ${shown ? '' : 'invisible opacity-0'}`
 
@@ -60,25 +63,6 @@ function TimeCards({ current, onPick, className = '', ...rest }) {
             <span className={`hidden h-px w-3 origin-left bg-gold transition-transform duration-700 ease-[cubic-bezier(.16,1,.3,1)] lg:block ${t.key === current ? 'scale-x-100' : 'scale-x-0'}`} />
             {t.label}
           </span>
-        </button>
-      ))}
-    </div>
-  )
-}
-
-function TowerSwitch({ value, onChange }) {
-  return (
-    <div role="tablist" aria-label="Tower" className="relative grid grid-cols-2 rounded-full border border-ivory/15 bg-forest-950/40 p-1">
-      <span className={`absolute inset-y-1 left-1 w-[calc(50%-0.25rem)] rounded-full bg-gold transition-transform duration-700 ease-[cubic-bezier(.16,1,.3,1)] ${value === TOWERS[1].id ? 'translate-x-full' : ''}`} />
-      {TOWERS.map((t) => (
-        <button
-          key={t.id}
-          role="tab"
-          aria-selected={value === t.id}
-          onClick={() => onChange(t.id)}
-          className={`label relative z-10 rounded-full px-3 py-2.5 text-[max(0.62rem,9px)] transition-colors duration-500 ${value === t.id ? 'text-forest-950' : 'text-ivory/70 hover:text-ivory'}`}
-        >
-          {t.label}
         </button>
       ))}
     </div>
@@ -164,14 +148,14 @@ export default function Views() {
   const rail = useRef(null)
   const { shown, go } = useNav()
   const [from] = useState(() => fromFloorPlan(shown.search))
-  const [towerId, setTowerId] = useState(from?.tower.id ?? TOWERS[0].id)
-  const [height, setHeight] = useState(from?.floor.height ?? TOWERS[0].start.height)
+  const towerId = TOWER.id
+  const [height, setHeight] = useState(from?.tower.id === TOWER.id ? from.floor.height : TOWER.start.height)
   const [top, setTop] = useState(false)
   const [time, setTime] = useState(TOP_VIEW.start.key)
   const [open, setOpen] = useState(true)
   useIntro(root)
 
-  const tower = TOWERS.find((t) => t.id === towerId)
+  const tower = TOWER
   const floor = nearest(tower.floors, height)
   const { settings } = top ? TOP_VIEW : tower
   const toggle = { open, onClick: () => setOpen((v) => !v) }
@@ -246,7 +230,6 @@ export default function Views() {
             <Toggle label="Top View" on={top} onChange={setTop} className="w-full" />
             <div className="mt-2 grid grid-cols-1">
               <div inert={top} className={layer(!top)}>
-                <TowerSwitch value={towerId} onChange={setTowerId} />
                 <div data-floors className="mt-[1.2vh]">
                   {tower.floors.map((f) => (
                     <button
@@ -284,7 +267,6 @@ export default function Views() {
             <Toggle label="Top View" on={top} onChange={setTop} className="w-full" />
             <div className="mt-2 grid grid-cols-1">
               <div inert={top} className={layer(!top)}>
-                <TowerSwitch value={towerId} onChange={setTowerId} />
                 <FloorChips floors={tower.floors} current={floor.key} onPick={setHeight} />
               </div>
               <TimeCards inert={!top} current={time} onPick={setTime} className={`grid grid-cols-3 gap-2 ${layer(top)}`} />

@@ -177,7 +177,7 @@ export default function Building() {
                   onKeyDown={(e) => onKey(e, n)}
                   vectorEffect="non-scaling-stroke"
                   className={`cursor-pointer outline-none transition-[fill,stroke] duration-300 ${
-                    n === lit ? 'fill-ember/45 stroke-gold-lit stroke-2' : 'fill-transparent stroke-transparent stroke-1 pointer-coarse:stroke-ivory/30'
+                    n === lit ? 'fill-ivory/30 stroke-ivory stroke-2' : 'fill-transparent stroke-transparent stroke-1 pointer-coarse:stroke-ivory/30'
                   }`}
                 />
               )

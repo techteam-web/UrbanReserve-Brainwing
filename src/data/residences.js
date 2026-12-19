@@ -26,6 +26,10 @@ const TRACED = [
   ['tower_1', 'towerB'],
   ['tower_2', 'towerA'],
 ]
+// Each tower's whole width in the picture, its left and right edges in the tracing's units, measured off
+// the render: the floors are traced on the homes' faces, and a tower's grey flank stands out past them
+// on the left. Residences centres the tower on this, not on its floors.
+const SPANS = { towerB: [6122, 7085] }
 
 export const BUILDING = {
   image: LANDING.image,
@@ -40,7 +44,7 @@ export const BUILDING = {
       .map((p) => ({ n: numberIn(p.id) + FIRST_HOME_FLOOR - 1, points: (p.getAttribute('points') ?? '').trim().replace(/\s+/g, ' ') }))
       .filter((f) => f.n >= FIRST_HOME_FLOOR && f.points)
       .sort((a, b) => a.n - b.n)
-    return tower && floors.length ? [{ id, label: tower.label, floors }] : []
+    return tower && floors.length ? [{ id, label: tower.label, floors, span: SPANS[id] }] : []
   }),
 }
 if (BUILDING.towers.length !== TOWERS.length || !(width > 0 && height > 0))

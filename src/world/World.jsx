@@ -1,37 +1,40 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { Map as MapLibre, prewarm } from './maplibre'
 import { gsap, reduced, lite } from '../gsap/gsapConfig'
 import { afterTransition, holdIntro } from '../app/gate'
 import { SITE } from '../data/content'
-import { mapStyle, prefetch, ROUTE_LAYERS, routeReveal } from './style'
+import { createStage } from './stage'
+import { loadMapSurely } from './map/model'
+import { createRoutes } from './map/routes'
+import { groundZ, heights } from './map/ground'
 import { createReserve } from './scene'
-import { createCity } from './city/scene'
-import { clearOfPlot } from './city/config'
 import { createClouds } from './clouds'
 import { createBirds } from './birds'
 import { createDirector, heightScale } from './camera'
 import { SUN } from './light'
-import { addNightTint, setMapNight } from './night'
 import { toLocal } from './geo'
-import { HOTSPOTS, PLACES, VIEWS, enu, isHood, kindOf, kindView, litPlaces, neighbourhoodBounds, placeIndex, placeLocal, placeView } from './stops'
-import { SOLIDS, TOWER_H, forest } from './site'
-import { Anchor, Badge, Hotspot, Pin, RouteLabel, Traveller } from './Markers'
+import { HOTSPOTS, PLACES, VIEWS, enu, isHood, kindOf, kindView, litPlaces, placeIndex, placeLocal, placeView } from './stops'
+import { SOLIDS, TOWER_H } from './site'
+import { Anchor, Badge, Hotspot, MapLabel, Pin, RouteLabel, Traveller } from './Markers'
 
 // the numbered points on the towers (see HOTSPOTS) keep the brochure's layout names; the Location page
 // leaves them out, and the homes themselves are on the Residences page
 const LABELS = { '2bhk': [2, '2 BHK'], '3bhk': [3, '3 BHK'], '3bhk-jodi': [4, '3 BHK Jodi'], interiors: [5, 'Interiors'] }
 
 /*
- * The way in, from high above the clouds: where the camera starts (metres above the reserve,
- * pitch, and how far round from the first stop's bearing), the high deck while it comes through
- * (deeper than at rest, so the camera spends longer in it) and its dive through it (see the
- * director's `descend`).
+ * The way in, through one cloud and out beneath it: the camera starts inside the top of the high
+ * deck (`inside`, of its half-thickness above its middle), so the white the page opens on is that
+ * cloud and it is passed through once (the client, Dec 2026: starting above it, the opening white
+ * cleared onto the city and then a second cloud came). `height` is where it starts with no clouds
+ * drawn, metres above the reserve; then its pitch, how far round from the first stop's bearing, the
+ * deck while it comes through (deeper than at rest, so the camera spends longer in it) and its dive
+ * through it (see the director's `descend`).
  */
-const ENTRANCE = { height: 7000, pitch: 45, turn: 90, duration: 8, deck: { half: 850 }, dive: { at: 0.42, pitch: 32, linger: 1.3 } }
+const ENTRANCE = { height: 5000, inside: 0.8, pitch: 45, turn: 90, duration: 7, deck: { half: 850 }, dive: { at: 0.24, pitch: 32, linger: 1.3 } }
 
 /**
- * The Location world: a MapLibre map with the reserve rendered in three.js, clouds over it and
- * labels floating in the scene. The camera is never handed to the visitor: `stop` picks the view
+ * The Location world: the 3D model of the neighbourhood (map/model.js, baked as Rivali's map is) with
+ * the reserve on it, all in three.js on one stage (stage.js), clouds over it and labels floating in
+ * the scene. The camera is never handed to the visitor: `stop` picks the view
  * and clicks on the scene call `onStop`. Places show their road route from the reserve; a kind
  * stop ('kind-<type>') lights every place of that kind, and their routes, together.
  * `hotspots` false leaves out the numbered points on the towers that lead into each home.
@@ -57,6 +60,11 @@ export default function World({ stop, inset, night = false, hotspots = true, onS
   const nightRef = useRef(night)
   // labels stay out of sight until the scene is on show
   const [shown, setShown] = useState(false)
+  // the localities' names (public/map/labels.json, from the map's data), and how much each matters
+  const [labels, setLabels] = useState([])
+  const labelRank = useRef([])
+  // where each name stands: a little over the ground at its locality
+  const placeLabels = useCallback((list) => list.forEach((l, i) => anchors.current.set(`label-${i}`, [l.x, l.y, groundZ(l.x, l.y) - groundZ(0, 0) + 12])), [])
   const report = useRef(onState)
   const reportProgress = useRef(onProgress)
   const insetRef = useRef(inset)
@@ -76,10 +84,17 @@ export default function World({ stop, inset, night = false, hotspots = true, onS
     // their shaders would otherwise stall the curtain mid-fade.
     let stop = null
     let cancelled = false
-    // Meanwhile MapLibre's workers start (on their own threads) and the first view's slowest tiles
-    // download, ready for the map
-    prewarm()
-    prefetch()
+    fetch('/map/labels.json')
+      .then((r) => r.json())
+      .then((list) => {
+        if (cancelled) return
+        const shown = list.filter((l) => Math.hypot(l.x, l.y) > 400)
+        labelRank.current = shown.map((l) => ({ city: 4, town: 3, suburb: 2 })[l.cls] ?? 1)
+        placeLabels(shown)
+        heights.then(() => placeLabels(shown))
+        setLabels(shown)
+      })
+      .catch(() => {})
     // (a moment after it, so the curtain's last frame is painted first)
     afterTransition()
       .then(() => new Promise((r) => setTimeout(r, 80)))
@@ -95,19 +110,13 @@ export default function World({ stop, inset, night = false, hotspots = true, onS
     function begin() {
       let map
       try {
-        map = new MapLibre({
+        map = createStage({
           container: host.current,
-          style: mapStyle(),
           center: VIEWS.reserve.center,
           zoom: VIEWS.reserve.zoom,
           pitch: VIEWS.reserve.pitch,
           bearing: VIEWS.reserve.bearing,
-          interactive: false,
-          maxPitch: 82,
-          centerClampedToGround: false,
           pixelRatio: Math.min(window.devicePixelRatio || 1, 2),
-          attributionControl: { compact: true },
-          canvasContextAttributes: { antialias: true, powerPreference: 'high-performance' },
         })
       } catch {
         report.current?.('failed')
@@ -173,6 +182,7 @@ export default function World({ stop, inset, night = false, hotspots = true, onS
         // drawn longer, its pill standing clear above; if that is not enough, only its dot shows.
         const taken = []
         const places = []
+        const names = []
         const badge = anchors.current.get('badge')
         if (badge && isHood(stopRef.current)) {
           const [x, y, z] = badge
@@ -202,6 +212,11 @@ export default function World({ stop, inset, night = false, hotspots = true, onS
           el.style.transform = `translate3d(${(sx * W).toFixed(1)}px, ${(sy * H).toFixed(1)}px, 0)`
           if (alpha !== undefined) el.style.opacity = alpha.toFixed(3)
           if (id.startsWith('place-') && el.style.visibility === 'visible') places.push({ el, px: sx * W, py: sy * H, lit: Boolean(el.querySelector('[data-lit="true"]')) })
+          // (a name more than 7 km off is left out: along the horizon they only crowd each other)
+          if (id.startsWith('label-') && el.style.visibility === 'visible') {
+            if (Math.hypot(x - pose.eye.x, y - pose.eye.y) > 7000) el.style.visibility = 'hidden'
+            else names.push({ el, px: sx * W, py: sy * H, rank: labelRank.current[id.slice(6)] ?? 0 })
+          }
         }
         // the lit places first, then the rest nearest first (PLACES runs from 5 min to 15)
         places.sort((a, b) => b.lit - a.lit)
@@ -221,12 +236,20 @@ export default function World({ stop, inset, night = false, hotspots = true, onS
             el.toggleAttribute('data-compact', !shown)
           }
         }
+        // the localities' names, the bigger places first, each only where it has room
+        names.sort((a, b) => b.rank - a.rank)
+        for (const { el, px, py } of names) {
+          const w = Number((el.dataset.w ||= el.firstElementChild?.offsetWidth || 80))
+          const box = { l: px - w / 2, r: px + w / 2, t: py - 10, b: py + 10 }
+          if (taken.some((o) => box.l < o.r + 6 && box.r > o.l - 6 && box.t < o.b + 6 && box.b > o.t - 6)) el.style.visibility = 'hidden'
+          else taken.push(box)
+        }
         birds?.draw(pose)
         overlay.current?.style.setProperty('--fog', clouds ? clouds.fog(pose.eye).toFixed(3) : 0)
       }
 
       // Loading, in weighted parts. The intro starts only once every part is in.
-      const PARTS = { style: 5, tiles: 15, models: 25, city: 30, light: 10, sky: 10, warm: 5 }
+      const PARTS = { map: 50, models: 25, light: 10, sky: 10, warm: 5 }
       const got = {}
       // the last moment anything arrived: a model, the HDRI, a map tile
       let active = performance.now()
@@ -238,18 +261,51 @@ export default function World({ stop, inset, night = false, hotspots = true, onS
         reportProgress.current?.(Math.min(1, sum / 100), next)
       }
 
-      // the reserve, on the Mira Road 3D city (city/), whose water stands in for the scene's own
+      // the reserve, on the map's model, whose water and ground stand in for the scene's own
       const reserve = createReserve({ places: PLACES, shadows: !lite(), sea: false, ground: false, onFrame, onProgress: progress })
-      // the reserve's towers, podium and trees cast their shadows with the city's (scene metres)
-      const crown = (at, r) => Array.from({ length: 6 }, (_, i) => [at[0] + Math.cos((i / 6) * Math.PI * 2) * r, at[1] + Math.sin((i / 6) * Math.PI * 2) * r])
-      const casters = [
-        ...SOLIDS.map((s) => ({ ring: s.outline.map((p) => enu(...p)), h0: 0, h1: s.top, r: -s.top })),
-        ...forest().map((t) => ({ ring: crown(enu(...t.at), t.h * 0.28), h0: t.h * 0.4, h1: t.h, r: t.h * 0.28 })),
-      ]
-      const city = createCity(map, { before: 'night-tint', clear: clearOfPlot, casters })
-      // the ground's height (m) at a place: the city's hills once it has raised them, flat before
-      const groundAt = (at) => city.api.ground?.(at) ?? reserve.groundAt(at)
-      const ground = (at = SITE.at) => groundAt(at)
+      // The map itself, downloading now: the model, its baked textures, its ground's heights; the
+      // drives to each place go on it once the heights are in. Each frame the sky follows the camera,
+      // the water moves and the drives' lines take the zoom's widths.
+      let model = null
+      let routes = null
+      const routeState = { all: 0, lit: [], reveal: 0 }
+      // (the nearest trees leafy, as Rustomjee's map's: fewer of them on phones and tablets)
+      const mapReady = Promise.all([loadMapSurely(map.gl, { onProgress: (f) => progress('map', f), leafy: lite() ? 700 : 1100, gone: () => gone }), heights]).then(([m]) => {
+        if (gone) return
+        model = m
+        reserve.add(m.group, m.sky)
+        m.setNight(dusk.k)
+        return reserve.plantTrees(m.leafy)
+      })
+      // (with no map even after its retries, the page shows its picture of the landmarks instead,
+      // never the bare haze with the drives' lines over it)
+      mapReady.catch((e) => {
+        console.error('[map]', e)
+        if (!gone) report.current?.('failed')
+      })
+      const ground0 = heights.then(() => {
+        if (gone) return
+        routes = createRoutes(PLACES)
+        reserve.add(routes.group)
+        routes.setAll(routeState.all)
+        routes.setActive(routeState.lit)
+        routes.setReveal(routeState.reveal)
+        reserve.settle()
+        placeAnchors()
+      })
+      ground0.catch((e) => console.error('[map]', e))
+      const start = performance.now()
+      map.addLayer({
+        render(gl, v) {
+          model?.update(v.eye, (performance.now() - start) / 1000)
+          routes?.update(map.getZoom(), map.getContainer().clientWidth, map.getContainer().clientHeight)
+        },
+      })
+      map.addLayer(reserve.layer)
+      // the ground's height (m) at a place: from the reserve's own ground (for what floats in the scene),
+      // and above sea level (for the camera, which the stage places in its own frame)
+      const groundAt = (at) => reserve.groundAt(at)
+      const ground = (at = SITE.at) => map.queryTerrainElevation(at)
 
       const placeAnchors = () => {
         HOTSPOTS.forEach((h) => anchors.current.set(`hot-${h.id}`, [h.at[0], h.at[1], h.z]))
@@ -260,14 +316,21 @@ export default function World({ stop, inset, night = false, hotspots = true, onS
 
       // `closer` brings a wide screen's camera in (by zoom levels); a narrower one keeps the plain fit,
       // or the places at its edges run under the card
-      function fit(bounds, bearing, pitch, closer = 0) {
+      function fit(bounds, bearing, pitch, closer = 0, far = false) {
         const { width, height } = map.getContainer().getBoundingClientRect()
         const stacked = Boolean(insetRef.current)
         // leave room for the rail and the card either side. A stacked layout's map is padded for its
         // title and sheet already (the fit adds to that), so it only keeps a margin: the full margins
         // on top of it left no height at all on a phone, and MapLibre answered with a view of the globe
+        // (a wide screen keeps the card's side clear, and little more: the camera comes in close and low,
+        // as Rustomjee's does over its places)
         const side = width * (stacked ? 0.06 : 0.3)
-        const padding = stacked ? { top: height * 0.03, bottom: height * 0.03, left: side, right: side } : { top: height * 0.18, bottom: height * 0.14, left: side, right: side }
+        // (a far drive, the airport's, keeps tight margins: with the card's it ran past the map's ring)
+        const padding = stacked
+          ? { top: height * 0.03, bottom: height * 0.03, left: side, right: side }
+          : far
+            ? { top: height * 0.1, bottom: height * 0.18, left: width * 0.08, right: width * 0.1 }
+            : { top: height * 0.12, bottom: height * 0.16, left: width * 0.1, right: side }
         const cam = map.cameraForBounds(bounds, { bearing, padding })
         const ok = cam && Number.isFinite(cam.zoom) && cam.zoom > 8
         const c = ok ? cam.center : null
@@ -277,16 +340,16 @@ export default function World({ stop, inset, night = false, hotspots = true, onS
 
       function viewFor(id) {
         // the overview keeps circling, as the Rustomjee app's opening view does
-        if (id === 'neighbourhood') return { ...fit(neighbourhoodBounds(), SITE.heading - 14, 46, 0.3), lift: 0, orbit: 3.5 }
+        if (id === 'neighbourhood') return VIEWS.overview
         const kind = kindOf(id)
         if (kind) {
           const v = kindView(kind)
-          return { ...v, ...fit(v.bounds, v.bearing, v.pitch) }
+          return { ...v, ...fit(v.bounds, v.bearing, v.pitch, 0, v.far) }
         }
         const i = placeIndex(id)
         if (i >= 0) {
           const v = placeView(PLACES[i])
-          return { ...v, ...fit(v.bounds, v.bearing, v.pitch) }
+          return { ...v, ...fit(v.bounds, v.bearing, v.pitch, 0, v.far) }
         }
         return VIEWS[id] ?? VIEWS.reserve
       }
@@ -310,17 +373,17 @@ export default function World({ stop, inset, night = false, hotspots = true, onS
         return { ...v, zoom }
       }
 
-      // Shows every road in the neighbourhood overview, or draws the chosen ones (one place's, or
-      // every place's of a kind) out from the reserve together.
+      // Draws the chosen drives (one place's, or every place's of a kind) out from the reserve
+      // together; the overview, over the towers, shows none.
       function showRoutes(hood, lit) {
-        const all = hood ? (lit.length ? 0.25 : 0.85) : 0
-        map.setPaintProperty('routes', 'line-opacity', all)
-        map.setPaintProperty('routes-casing', 'line-opacity', all * 0.9)
-        for (const id of ROUTE_LAYERS.active) map.setFilter(id, ['in', ['get', 'i'], ['literal', lit]])
+        const all = 0
+        Object.assign(routeState, { all, lit, reveal: 0 })
+        routes?.setAll(all)
+        routes?.setActive(lit)
         route.tween?.kill()
         route.reveal.p = 0
         route.since = null
-        map.setPaintProperty('route-active', 'line-gradient', routeReveal(0))
+        routes?.setReveal(0)
         // the traveller and its label run one drive at a time
         const path = lit.length === 1 ? PLACES[lit[0]].route?.path : null
         route.track = path ? trackOf(path) : null
@@ -334,7 +397,10 @@ export default function World({ stop, inset, night = false, hotspots = true, onS
           duration: reduced() ? 0.01 : 1.8,
           delay: reduced() ? 0 : 0.8,
           ease: 'power2.inOut',
-          onUpdate: () => map.setPaintProperty('route-active', 'line-gradient', routeReveal(route.reveal.p)),
+          onUpdate: () => {
+            routeState.reveal = route.reveal.p
+            routes?.setReveal(route.reveal.p)
+          },
         })
       }
 
@@ -349,7 +415,10 @@ export default function World({ stop, inset, night = false, hotspots = true, onS
       // the decks thin out over the neighbourhood, so its places show between them
       // One deck only, the high one the way in comes down through; the low deck among the towers is
       // gone (a: 0). At rest the air is clear, as in the Rustomjee app, a few clouds drifting over.
-      const covers = (hood) => ({ a: 0, b: hood ? 0.3 : 0.34 })
+      // Over the airport's route the camera rises above the deck, to see 20 km of ground: there the
+      // deck thins to a few wisps, or it would hide the route.
+      const covers = (hood, high = false) => ({ a: 0, b: high ? 0.06 : hood ? 0.3 : 0.34 })
+      const isHigh = (id) => kindOf(id) === 'airport' || PLACES[placeIndex(id)]?.type === 'airport'
 
       // Flies to a stop, or with `entrance` ({ duration, dive }) comes down to it through the clouds.
       function goTo(id, entrance) {
@@ -361,8 +430,8 @@ export default function World({ stop, inset, night = false, hotspots = true, onS
         showRoutes(hood, lit)
         // (the entrance settles the decks itself, once the camera is through them)
         if (clouds && !entrance) {
-          gsap.to(clouds.params.a, { cover: covers(hood).a, duration: 3, overwrite: true })
-          gsap.to(clouds.params.b, { cover: covers(hood).b, duration: 3, overwrite: true })
+          gsap.to(clouds.params.a, { cover: covers(hood, isHigh(id)).a, duration: 3, overwrite: true })
+          gsap.to(clouds.params.b, { cover: covers(hood, isHigh(id)).b, duration: 3, overwrite: true })
         }
         const base = ground(i >= 0 ? PLACES[i].at : SITE.at)
         const v = framed(viewFor(id))
@@ -373,35 +442,10 @@ export default function World({ stop, inset, night = false, hotspots = true, onS
         else live.current.director.fly(to, { spin: v.spin ?? 0, onDone: () => birds?.setActive(hood) })
       }
 
-      let demDirty = true
-      map.on('sourcedata', (e) => e.sourceId === 'dem' && e.isSourceLoaded && (demDirty = true))
-      map.on('idle', () => {
-        if (!demDirty) return
-        demDirty = false
-        reserve.settle()
-        placeAnchors()
-      })
-
-      map.on('load', async () => {
-        map.addLayer(reserve.layer, 'road-label')
-        // the moonlight over the city and the flat map, under the routes and the reserve, which keep
-        // their colour after dark (see night.js); the city's own layers go in under it as it builds
-        addNightTint(map, 'routes-casing')
-        const STEPS = ['LOADING CITY DATA', 'RAISING HILLS', 'SHAPING THE COASTLINE', 'PLANTING TREES', 'CASTING SHADOWS', 'RAISING BUILDINGS', 'DONE']
-        const built = city
-          .build((step) => progress('city', Math.max(0, STEPS.indexOf(step)) / (STEPS.length - 1)))
-          .then(() => {
-            // the city's start-up sets the map's sky and light by day: the night, if it has fallen, again
-            if (dusk.k > 0) setMapNight(map, dusk.k)
-            placeAnchors()
-          })
-        // (a city that can't be built leaves the flat map, and says why)
-        built.catch((e) => console.error('[city]', e))
-        // small screens start with the credits folded into their (i) button
-        if (insetRef.current) map.getContainer().querySelector('.maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show')
+      ;(async () => {
         const director = createDirector(map)
-        // Night falls, or the day comes back, over 1.6 s: the map's colours (see night.js), the 3D
-        // scene's light and the clouds' haze together, every frame.
+        // Night falls, or the day comes back, over 1.6 s: the map's moonlight, the 3D scene's light
+        // and the clouds' haze together, every frame.
         const HAZE = [[0.71, 0.79, 0.86], [0.09, 0.13, 0.17]]
         const setNight = (on) => {
           gsap.to(dusk, {
@@ -411,7 +455,7 @@ export default function World({ stop, inset, night = false, hotspots = true, onS
             overwrite: true,
             onUpdate: () => {
               reserve.setNight(dusk.k)
-              setMapNight(map, dusk.k)
+              model?.setNight(dusk.k)
               if (!clouds) return
               clouds.params.haze = HAZE[0].map((d, i) => d + (HAZE[1][i] - d) * dusk.k)
               clouds.params.night = dusk.k
@@ -424,7 +468,6 @@ export default function World({ stop, inset, night = false, hotspots = true, onS
         // Waits are capped by a stall, not a clock: a slow connection keeps loading as long as data
         // is still arriving, and only a dead one (nothing for STALL ms) lets the page start without it.
         const STALL = 20000
-        map.on('data', () => (active = performance.now()))
         const until = async (work, cap) => {
           let id
           const stall = new Promise((r) => (id = setInterval(() => (gone || performance.now() - active > STALL) && r(), 500)))
@@ -434,26 +477,12 @@ export default function World({ stop, inset, night = false, hotspots = true, onS
             clearInterval(id)
           }
         }
-        const frames = (n) => new Promise((r) => (function f(k) { requestAnimationFrame(() => (k ? f(k - 1) : r())) })(n))
-        // The map and its terrain have every tile the current view needs (the hillshade may still be
-        // filling in). Polled rather than waiting for 'idle', which the 3D layer's continuous repaints
-        // can hold off; two frames first so a new view has asked for its tiles.
-        const settledView = async () => {
-          await frames(2)
-          for (let calm = 0; calm < 2 && !gone; ) {
-            await wait(200)
-            calm = !gone && map.isSourceLoaded('vector') ? calm + 1 : 0
-          }
-        }
-        progress('style')
-
-        // Everything under the clouds first: the arrival view's map and terrain, and every model. A
-        // part that fails (a model that won't download, say) is skipped rather than holding the page.
+        // Everything under the clouds first: the map, its ground and every model. A part that fails
+        // (a model that won't download, say) is skipped rather than holding the page.
         const soft = (p) => Promise.resolve(p).catch(() => {})
-        const tiles = settledView().then(() => progress('tiles'))
-        await until(Promise.all([soft(reserve.layer.ready), tiles, soft(built)]), 120000)
+        await until(Promise.all([soft(reserve.layer.ready), soft(mapReady), soft(ground0)]), 120000)
         if (gone) return
-        for (const part of ['tiles', 'models', 'city']) progress(part)
+        for (const part of ['map', 'models']) progress(part)
         reserve.settle()
         placeAnchors()
         // then rise high above the clouds and load the start of the descent, while the HDRI
@@ -467,10 +496,11 @@ export default function World({ stop, inset, night = false, hotspots = true, onS
             Object.assign(deck, ENTRANCE.deck)
             clouds.params.clear = 0
           }
-          const { height, pitch, turn } = ENTRANCE
+          const { pitch, turn } = ENTRANCE
+          const height = clouds ? deck.alt + deck.half * ENTRANCE.inside : ENTRANCE.height
           director.jump({ center: SITE.at, zoom: Math.log2(heightScale(map, SITE.at[1], pitch) / height), pitch, bearing: first.bearing - turn, elevation: ground() })
         }
-        await until(Promise.all([reduced() ? null : settledView(), soft(reserve.lit)]), 60000)
+        await until(soft(reserve.lit), 60000)
         if (gone) return
         for (const part of ['light', 'sky']) progress(part)
         // compile every shader, the clouds' too (in the background, where the browser can), and
@@ -481,8 +511,8 @@ export default function World({ stop, inset, night = false, hotspots = true, onS
         progress('warm')
 
         /*
-         * The entrance. Out of the white and down over the city, then a dive through the high
-         * clouds: the view whites out and clears as the camera comes through, and the page comes in.
+         * The entrance. Out of the white, which is the high cloud the camera starts in, and down
+         * through it: the view clears as the camera comes out beneath it, and the page comes in.
          * Its cues are heights, so they keep time with the camera whatever the viewport.
          */
         report.current?.('clouds')
@@ -513,11 +543,7 @@ export default function World({ stop, inset, night = false, hotspots = true, onS
         intro.add(() => birds?.load(), reduced() ? 0 : duration)
         // it plays under the page's cover: the page holds its own entrance until the camera is through
         holdIntro(intro, ['world'])
-      })
-
-      map.on('error', (e) => {
-        if (String(e.error?.message ?? '').toLowerCase().includes('webgl')) report.current?.('failed')
-      })
+      })()
 
       return () => {
         gone = true
@@ -534,7 +560,7 @@ export default function World({ stop, inset, night = false, hotspots = true, onS
         birdCanvas.remove()
       }
     }
-  }, [])
+  }, [placeLabels])
 
   useEffect(() => {
     stopRef.current = stop
@@ -559,23 +585,27 @@ export default function World({ stop, inset, night = false, hotspots = true, onS
 
   return (
     <div className="absolute inset-0">
-      {/* MapLibre's own (unlayered) CSS makes its container `position: relative`, so it sits in a sized wrapper */}
-      <div ref={host} className="h-full w-full" />
+      <div ref={host} className="relative h-full w-full" />
       {/* cloud-coloured until the first frame of real clouds is drawn */}
       <div ref={veil} className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_50%_42%,#f1e9de,#d8d3c9_55%,#aeb3ab)] transition-opacity duration-1000" />
       <div ref={overlay} inert={!shown} className={`pointer-events-none absolute inset-0 overflow-hidden transition-opacity duration-1000 ${shown ? 'opacity-100' : 'opacity-0'}`}>
+        {labels.map((l, i) => (
+          <Anchor key={l.name} id={`label-${i}`} register={register} show={hood && lit.length > 0}>
+            <MapLabel name={l.name} big={['city', 'town', 'suburb'].includes(l.cls)} night={night} />
+          </Anchor>
+        ))}
         {hotspots && HOTSPOTS.map((h) => (
           <Anchor key={h.id} id={`hot-${h.id}`} register={register} show={!hood && stop !== h.id}>
             <Hotspot index={String(LABELS[h.id][0]).padStart(2, '0')} label={LABELS[h.id][1]} left={h.tower === 0} onClick={() => onStop(h.id)} />
           </Anchor>
         ))}
         {PLACES.map((p, i) => (
-          <Anchor key={p.name} id={`place-${i}`} register={register} show={hood}>
-            <Pin place={p} active={lit.includes(i)} dim={lit.length > 0 && !lit.includes(i)} onClick={() => onStop(`place-${i}`)} />
+          <Anchor key={p.name} id={`place-${i}`} register={register} show={lit.includes(i)}>
+            <Pin place={p} active onClick={() => onStop(`place-${i}`)} />
           </Anchor>
         ))}
         {/* drawn over the pins: the nearest places stand right around the reserve */}
-        <Anchor id="badge" register={register} show={hood}>
+        <Anchor id="badge" register={register} show>
           <Badge />
         </Anchor>
         <Anchor id="route-label" register={register} show={Boolean(drive?.route)}>
@@ -585,6 +615,8 @@ export default function World({ stop, inset, night = false, hotspots = true, onS
           <Traveller />
         </Anchor>
       </div>
+      {/* the map's data, as its licence asks */}
+      <p className="map-credit pointer-events-none absolute">© OpenStreetMap contributors</p>
     </div>
   )
 }

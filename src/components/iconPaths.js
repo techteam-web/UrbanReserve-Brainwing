@@ -5,6 +5,8 @@ const ICON_PATHS = {
   mall: 'M5 8h14l-1 12H6L5 8zm4 0V6a3 3 0 016 0v2',
   club: 'M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.6 6.6 19.5l1.2-6-4.5-4.2 6.1-.7z',
   road: 'M8 21L11 3M16 21L13 3M12 7v2M12 13v2',
+  // a plane from above, nose up
+  airport: 'M12 3c.9 0 1.5.8 1.5 1.8V9.5l7 4.2v1.8l-7-2.2v4.4l2.2 1.6v1.5L12 20l-3.7.8v-1.5l2.2-1.6v-4.4l-7 2.2v-1.8l7-4.2V4.8C10.5 3.8 11.1 3 12 3z',
   plan: 'M4 4h16v16H4zM4 11h7V4M11 11v4M15 20v-6h5M15 11h5',
   spark: 'M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5L18 18M18 6l-2.5 2.5M8.5 15.5L6 18',
   compare: 'M4 5h7v14H4zM13 5h7v14h-7M8 9v6M16 9v6',

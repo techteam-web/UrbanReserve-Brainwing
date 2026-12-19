@@ -17,6 +17,7 @@ export const KINDS = [
   ['mall', 'Shopping'],
   ['club', 'Clubs'],
   ['road', 'Connectivity'],
+  ['airport', 'Airport'],
 ].filter(([type]) => PLACES.some((p) => p.type === type))
 
 // Stops are 'reserve', a residence id, 'interiors', 'neighbourhood', 'place-<index into PLACES>'
@@ -52,7 +53,10 @@ const wing = (i) => TOWERS[i].at.map((v, k) => (v + outer(i)[k]) / 2)
  * The reserve turns a full circle in about two minutes.
  */
 export const VIEWS = {
-  reserve: { center: geo(4, -6), zoom: 17.7, pitch: 63, bearing: H - 32, lift: 34, orbit: 4.5 },
+  // the opening view, as Rustomjee's map's: close over the towers, low enough to see the horizon,
+  // always circling them
+  overview: { center: geo(0, 0), zoom: 16.35, pitch: 72, bearing: H - 20, lift: 55, orbit: 5.5 },
+  reserve: { center: geo(4, -6), zoom: 17.7, pitch: 68, bearing: H - 32, lift: 34, orbit: 5.5 },
   '2bhk': { center: geo(...wing(0)), zoom: 18.15, pitch: 72, bearing: H + 36, lift: 64, orbit: 1.6, spin: 40 },
   '3bhk': { center: geo(...wing(1)), zoom: 18.15, pitch: 72, bearing: H + 12, lift: 64, orbit: 1.6, spin: -50 },
   '3bhk-jodi': { center: geo(...wing(1)), zoom: 18.3, pitch: 77, bearing: H + 74, lift: 62, orbit: 1.6, spin: 60 },
@@ -76,13 +80,27 @@ const bounds = (pts) => {
   ]
 }
 
-// The whole drive in view, looking out from the reserve so the destination sits at the top.
-export const placeView = (p) => ({ bounds: bounds(p.route?.path ?? [SITE.at, p.at]), pitch: 48, bearing: bearing(SITE.at, p.at), lift: 0, orbit: 0 })
+// How steeply the places are looked down on, from straight down: as Rustomjee's map's categories
+// are (mostly 15° to 50°), so the view takes in the drive and the ground round it rather than running
+// out to the horizon and the model's edge.
+const DOWN = 40
+
+// The whole drive in view, looking out from the reserve so the destination sits at the top. A drive
+// far beyond the neighbourhood (the airport's, 24 km) is laid across the screen instead, the reserve
+// on the left and the destination on the right, and seen from nearer straight down: the wide screen
+// takes it in from far lower down, and the view stays well inside the map's outer ring.
+const FAR = 8000
+export const placeView = (p) => {
+  const far = distance(SITE.at, p.at) > FAR
+  const b = bearing(SITE.at, p.at)
+  return { bounds: bounds(p.route?.path ?? [SITE.at, p.at]), pitch: far ? 18 : DOWN, bearing: far ? b - 90 : b, lift: 0, orbit: 0, far }
+}
 
 // Every place of a kind, and the drives to them, in view: looking out from the reserve towards
 // them as a group, or from the neighbourhood's angle if they lie all around it.
 export function kindView(type) {
   const ps = kindIndices(type).map((i) => PLACES[i])
+  if (ps.length === 1 && distance(SITE.at, ps[0].at) > FAR) return placeView(ps[0])
   const [x, y] = ps.reduce(
     ([x, y], p) => {
       const b = (bearing(SITE.at, p.at) * Math.PI) / 180
@@ -91,7 +109,7 @@ export function kindView(type) {
     [0, 0],
   )
   const dir = Math.hypot(x, y) > 0.35 * ps.length ? ((Math.atan2(x, y) * 180) / Math.PI + 360) % 360 : H - 14
-  return { bounds: bounds([SITE.at, ...ps.flatMap((p) => p.route?.path ?? [p.at])]), pitch: 48, bearing: dir, lift: 0, orbit: 0 }
+  return { bounds: bounds([SITE.at, ...ps.flatMap((p) => p.route?.path ?? [p.at])]), pitch: DOWN - 5, bearing: dir, lift: 0, orbit: 0 }
 }
 
 export const neighbourhoodBounds = () => bounds([SITE.at, ...PLACES.map((p) => p.at)])

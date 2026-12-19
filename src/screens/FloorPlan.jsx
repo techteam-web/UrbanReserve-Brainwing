@@ -3,14 +3,15 @@ import { gsap, useGSAP, reduced } from '../gsap/gsapConfig'
 import { useIntro } from '../hooks/useIntro'
 import { useScrub } from '../hooks/useScrub'
 import { useNav } from '../app/nav'
-import { facingOf, FLOOR_PLANS, floorName, MOST_COMPARED, TOWERS, unitOf, VIEW_LOOK, viewFloor } from '../data/content'
-import { finder } from '../data/finder'
+import { facingOf, FLOOR_PLANS, floorName, TOWERS, unitOf, VIEW_LOOK, viewFloor } from '../data/content'
 import { BUILDING } from '../data/residences'
 import { SCENES } from '../data/scenes'
 import { Icon, Segmented, Swap } from '../components/ui'
 import ZoomPan from '../components/ZoomPan'
+import ViewRadar from '../components/ViewRadar'
 import Botanical from '../art/Botanical'
 import ModeSwitch from './ModeSwitch'
+import FloorViewsCard from './FloorViewsCard'
 
 const PanoramaViewer = lazy(() => import('../components/PanoramaViewer'))
 
@@ -30,11 +31,11 @@ function boxOf(points) {
 }
 
 /**
- * The tower, large, cut from the picture of both: every floor of homes traced on it, the open one lit.
+ * The tower, large, cut from the picture of both: every floor of homes traced on it, the open one
+ * outlined in white and breathing (no colour of its own, the client asked, Dec 2026).
  * A floor lights under the pointer and its number stands large in the sky beside it (as the Rustomjee
  * app's has it); a click opens it, and from the keyboard the arrows go up and down. The picture is cut
- * to the frame's shape: the tower from its crown to its podium, with the sky to its left (the other
- * tower stands just to its right, and stays out).
+ * to the frame's shape: the tower from its crown to its podium, in the middle of the frame.
  */
 function TowerPicker({ tower, floor, onPick, onBack, className = '' }) {
   const frame = useRef(null)
@@ -54,7 +55,10 @@ function TowerPicker({ tower, floor, onPick, onBack, className = '' }) {
       let w = (h * cw) / ch
       const least = R - L + 2 * side
       let x
-      if (w >= least) x = R + side - w
+      // the tower in the middle of the frame (the client, Dec 2026), its whole width, grey flank and all,
+      // and the floor's number in the sky left of it
+      const [left, right] = tower.span ?? [L, R]
+      if (w >= least) x = (left + right) / 2 - w / 2
       else {
         // a frame narrower than the tower's shape keeps the tower whole, with sky above and ground below
         w = least
@@ -69,7 +73,7 @@ function TowerPicker({ tower, floor, onPick, onBack, className = '' }) {
     const ro = new ResizeObserver(fit)
     ro.observe(frame.current)
     return () => ro.disconnect()
-  }, [L, T, R, B])
+  }, [L, T, R, B, tower.span])
 
   // a finger run down the tower shows each floor's number as it passes, and opens the one let go on
   // (landscape, where the tower stands beside the plan; upright, the page scrolls past it and a tap
@@ -102,7 +106,7 @@ function TowerPicker({ tower, floor, onPick, onBack, className = '' }) {
   const shown = hover ?? floor.n
   const [, top, , bottom] = boxes.get(shown)
   const sky = cut ? ((L - cut.x) / cut.w) * cut.cw : 0
-  const size = cut ? Math.min(sky * 0.5, cut.ch * 0.11) : 0
+  const size = cut ? Math.min(sky * 0.62, cut.ch * 0.11) : 0
   const [suffix] = floorName(shown).match(/[a-z]+/)
 
   return (
@@ -135,7 +139,7 @@ function TowerPicker({ tower, floor, onPick, onBack, className = '' }) {
                 vectorEffect="non-scaling-stroke"
                 onPointerEnter={(e) => e.pointerType === 'mouse' && setHover(f.n)}
                 onClick={() => !on && onPick(f.n)}
-                className={`transition-[fill,stroke] duration-300 ${on ? 'fill-ember/85 stroke-white stroke-[1.5]' : lit ? 'cursor-pointer fill-ivory/45 stroke-gold-lit stroke-[1.5]' : 'cursor-pointer fill-transparent stroke-transparent'}`}
+                className={on ? 'floor-breathe stroke-2' : `transition-[fill,stroke] duration-300 ${lit ? 'cursor-pointer fill-ivory/30 stroke-ivory/80 stroke-[1.5]' : 'cursor-pointer fill-transparent stroke-transparent'}`}
               />
             )
           })}
@@ -189,16 +193,14 @@ function Step({ up = false, disabled, onClick }) {
 }
 
 // The home picked on the plan: what it is, its own plan (which opens large in the plan's place) and
-// rooms, and the ways on from it, the view from it and a comparison.
-function FlatPanel({ tower, floor, flat, mode, onClose, onView, onMode }) {
-  const { go } = useNav()
+// rooms, and the ways on from it: the view from it, and its view compared from another floor. That
+// one opens a floor picker in the room list's place (as the Rustomjee app's floor plans compare); a
+// floor picked there opens the comparison over the page. The floor compared with (`vs`) stays picked
+// here, whatever the comparison changed it to.
+function FlatPanel({ tower, floor, flat, mode, vs, onClose, onView, onMode, onCompare }) {
   const unit = unitOf(flat)
   const view = viewFloor(tower.id, floor.n)
-  // this home goes into the unit finder's tray, for the visitor to pick the homes to set beside it
-  const toCompare = () => {
-    finder.picked = [...new Set([unit.id, ...finder.picked])].slice(0, MOST_COMPARED)
-    go('residences', '?units')
-  }
+  const [choosing, setChoosing] = useState(vs !== null)
 
   return (
     // on a short screen the drawing gives way first, then the room list down to a few rows, and past
@@ -246,17 +248,51 @@ function FlatPanel({ tower, floor, flat, mode, onClose, onView, onMode }) {
           plan, so the switch is here */}
       <Segmented items={PLAN_MODES} value={mode} onChange={onMode} size="sm" className="mt-3 hidden shrink-0 [@media(max-height:32rem)]:grid" />
 
-      {/* a 3 BHK has more rooms than fit, and touch screens show no scrollbar */}
-      <div tabIndex={0} role="region" aria-label="Room sizes" className="more-below paper-scrollbar mt-[1.6vh] min-h-[5.5rem] flex-1 overflow-y-auto pr-2">
-        <dl className="text-[clamp(0.78rem,1.55vh,0.92rem)]">
-          {unit.rooms.map(([name, size]) => (
-            <div key={name} className="flex justify-between gap-3 border-t border-forest-900/10 py-[0.55vh] first:border-t-0">
-              <dt className="text-ink/70">{name}</dt>
-              <dd className="whitespace-pre-line text-right">{size}</dd>
-            </div>
-          ))}
-        </dl>
-      </div>
+      {choosing ? (
+        // the floor to compare this home's view with: every floor of homes, this one marked
+        <div role="group" aria-label="Compare the view with another floor" className="mt-[1.6vh] flex min-h-[5.5rem] flex-1 flex-col">
+          <div className="flex shrink-0 items-baseline justify-between gap-3">
+            <p className="label text-[max(0.56rem,8.5px)] tracking-[0.16em] text-forest-900">Compare with floor</p>
+            <button onClick={() => setChoosing(false)} className="text-[max(0.68rem,10px)] text-ink/55 underline underline-offset-4 transition-colors hover:text-forest-900">
+              Rooms
+            </button>
+          </div>
+          <div className="paper-scrollbar mt-[1vh] grid min-h-0 grid-cols-6 content-start gap-1.5 overflow-y-auto pr-1">
+            {[...tower.floors].reverse().map((f) => {
+              const here = f.n === floor.n
+              const on = f.n === vs
+              return (
+                <button
+                  key={f.n}
+                  disabled={here}
+                  onClick={() => onCompare(f.n)}
+                  aria-pressed={on}
+                  aria-label={here ? `${floorName(f.n)}, this floor` : `Compare with the ${floorName(f.n).toLowerCase()}`}
+                  title={here ? 'This floor' : undefined}
+                  className={`label grid h-[clamp(1.9rem,4vh,2.4rem)] place-items-center rounded-lg text-[max(0.6rem,9px)] tracking-[0.04em] transition-colors duration-200 active:scale-95 disabled:cursor-default ${
+                    on ? 'bg-forest-900 text-ivory' : here ? 'border border-forest-900/30 text-forest-900/35' : 'bg-forest-900/[0.05] text-forest-900 hover:bg-forest-900/15'
+                  }`}
+                >
+                  {f.n}
+                </button>
+              )
+            })}
+          </div>
+          <p className="mt-[0.8vh] shrink-0 text-[max(0.66rem,10px)] leading-snug text-ink/50">The views are from every fifth floor: each floor shows the nearest.</p>
+        </div>
+      ) : (
+        /* a 3 BHK has more rooms than fit, and touch screens show no scrollbar */
+        <div tabIndex={0} role="region" aria-label="Room sizes" className="more-below paper-scrollbar mt-[1.6vh] min-h-[5.5rem] flex-1 overflow-y-auto pr-2">
+          <dl className="text-[clamp(0.78rem,1.55vh,0.92rem)]">
+            {unit.rooms.map(([name, size]) => (
+              <div key={name} className="flex justify-between gap-3 border-t border-forest-900/10 py-[0.55vh] first:border-t-0">
+                <dt className="text-ink/70">{name}</dt>
+                <dd className="whitespace-pre-line text-right">{size}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      )}
 
       <button onClick={onView} className="btn btn-solid mt-[1.6vh] w-full shrink-0 whitespace-nowrap sideways:px-3 sideways:tracking-[0.12em]">
         <Icon name="turn" className="size-4" />
@@ -267,9 +303,13 @@ function FlatPanel({ tower, floor, flat, mode, onClose, onView, onMode }) {
           Seen from the {floorName(view.id).toLowerCase()}, the nearest with a 360° view
         </p>
       )}
-      <button onClick={toCompare} className="btn mt-2 w-full shrink-0 text-forest-900">
+      <button
+        onClick={() => setChoosing((c) => !c)}
+        aria-expanded={choosing}
+        className={`btn mt-2 w-full shrink-0 whitespace-nowrap sideways:px-3 sideways:tracking-[0.12em] ${choosing ? 'bg-forest-900 text-ivory' : 'text-forest-900'}`}
+      >
         <Icon name="compare" className="size-4" />
-        Compare
+        {choosing ? 'Pick a floor to compare' : 'Compare views by floor'}
       </button>
     </div>
   )
@@ -350,16 +390,32 @@ function HomeView({ tower, floor, flat, onClose }) {
         </svg>
       </button>
 
-      <div className="pointer-events-none absolute bottom-[calc(var(--chrome-bot)+var(--watermark-h)+0.75rem)] left-(--gutter) max-w-[min(30rem,calc(100%-2*var(--gutter)))] [text-shadow:0_1px_14px_rgb(0_0_0/0.5)]">
-        <p data-view-in className="label text-[max(0.6rem,9px)] text-gold-lit">
-          {tower.label} · {floorName(floor.n)} · {unit.type}
-        </p>
-        <h2 data-view-in className="display mt-2 text-[clamp(1.8rem,5vh,3.4rem)] font-light">
-          The view from {unit.label}
-        </h2>
-        <p data-view-in className="mt-2 text-[clamp(0.78rem,1.6vh,0.95rem)] text-ivory/75">
-          A drone photograph from {tower.label} at the height of the {floorName(view.id).toLowerCase()}, turned the way this home looks out.
-        </p>
+      {/* what the view is on the left; on the right the radar, the way the home looks out across the
+          floor (as the Rustomjee app's views have one), and the home's own plan, small */}
+      <div className="pointer-events-none absolute inset-x-(--gutter) bottom-[calc(var(--chrome-bot)+var(--watermark-h)+0.75rem)] flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div className="max-w-[30rem] [text-shadow:0_1px_14px_rgb(0_0_0/0.5)]">
+          <p data-view-in className="label text-[max(0.6rem,9px)] text-gold-lit">
+            {tower.label} · {floorName(floor.n)} · {unit.type}
+          </p>
+          <h2 data-view-in className="display mt-2 text-[clamp(1.8rem,5vh,3.4rem)] font-light">
+            The view from {unit.label}
+          </h2>
+          <p data-view-in className="mt-2 text-[clamp(0.78rem,1.6vh,0.95rem)] text-ivory/75">
+            A drone photograph from {tower.label} at the height of the {floorName(view.id).toLowerCase()}, turned the way this home looks out.
+          </p>
+        </div>
+        <div data-view-in className="flex shrink-0 items-end gap-[clamp(0.6rem,1.2vw,1rem)] self-end">
+          <figure className="flex flex-col items-center">
+            <ViewRadar unit={unit} className="size-[clamp(6.5rem,20vh,11rem)] drop-shadow-[0_18px_30px_rgb(0_0_0/0.45)]" />
+            <figcaption className="label mt-1.5 text-[max(0.52rem,8px)] tracking-[0.18em] text-ivory/70">Facing</figcaption>
+          </figure>
+          <figure className="w-[clamp(8rem,22vh,13rem)] overflow-hidden rounded-[0.9rem] bg-white/95 p-1.5 shadow-[0_18px_40px_-16px_rgb(0_0_0/0.7)] ring-1 ring-ivory/30">
+            <img src={unit.plan} alt={`${unit.label} floor plan`} draggable="false" className="aspect-[4/3] w-full object-contain" />
+            <figcaption className="label border-t border-forest-900/10 px-1 pt-1 text-center text-[max(0.52rem,8px)] tracking-[0.14em] text-forest-900">
+              {unit.label} · {unit.type}
+            </figcaption>
+          </figure>
+        </div>
       </div>
     </div>
   )
@@ -374,7 +430,7 @@ function HomeView({ tower, floor, flat, onClose }) {
  */
 export default function FloorPlan({ at }) {
   const root = useRef(null)
-  const { go } = useNav()
+  const { go, shown } = useNav()
   const [hover, setHover] = useState(null)
   const [mode, setMode] = useState('floor')
   const [viewing, setViewing] = useState(false)
@@ -386,8 +442,16 @@ export default function FloorPlan({ at }) {
   // the floors next to this one in the tower, as traced
   const index = tower.floors.indexOf(floor)
   const [below, above] = [tower.floors[index - 1], tower.floors[index + 1]]
+  // the floor a home's view is compared with (&vs=34), kept as the floors and homes change, and
+  // whether the comparison is open over the page (&views)
+  const q = new URLSearchParams(shown.search)
+  const vs = tower.floors.some((f) => f.n === Number(q.get('vs'))) ? Number(q.get('vs')) : null
+  const comparing = Boolean(flat && vs !== null && q.has('views'))
   // a choice replaces the address, so a reload comes back to it
-  const show = (n, home = flat) => go('residences', `?tower=${tower.id}&floor=${n}${home ? `&flat=${home.id}` : ''}`, { replace: true })
+  const address = (n, home, against, open = false) => `?tower=${tower.id}&floor=${n}${home ? `&flat=${home.id}` : ''}${against ? `&vs=${against}` : ''}${open ? '&views' : ''}`
+  const show = (n, home = flat) => go('residences', address(n, home, vs), { replace: true })
+  const compare = (n) => go('residences', address(floor.n, flat, n, true), { replace: true })
+  const endCompare = () => go('residences', address(floor.n, flat, vs), { replace: true })
   const toTowers = () => go('residences')
 
   // the panel keeps the home it showed while it slides away
@@ -397,24 +461,25 @@ export default function FloorPlan({ at }) {
   const unit = flat && unitOf(flat)
   const showing = unit ? mode : 'floor'
 
-  // Esc closes the panel before it would leave the page (the view, open over it, closes first)
+  // Esc closes the panel before it would leave the page (the view or the comparison, open over it,
+  // closes first)
   useEffect(() => {
-    if (!flat || viewing) return
+    if (!flat || viewing || comparing) return
     const onKey = (e) => {
       if (e.key !== 'Escape') return
       e.preventDefault()
-      go('residences', `?tower=${tower.id}&floor=${floor.n}`, {
+      go('residences', `?tower=${tower.id}&floor=${floor.n}${vs ? `&vs=${vs}` : ''}`, {
         replace: true,
       })
     }
     window.addEventListener('keydown', onKey, true)
     return () => window.removeEventListener('keydown', onKey, true)
-  }, [flat, viewing, tower.id, floor.n, go])
+  }, [flat, viewing, comparing, tower.id, floor.n, vs, go])
 
   const [number, word] = floorName(floor.n).split(' ')
 
   return (
-    <section ref={root} className="screen bg-paper text-forest-900 [--panel-w:clamp(19rem,24vw,27rem)] [--tower-w:clamp(10rem,23vw,27rem)] sideways:[--panel-w:clamp(15rem,34vw,19rem)]">
+    <section ref={root} inert={comparing} className="screen bg-paper text-forest-900 [--panel-w:clamp(19rem,24vw,27rem)] [--tower-w:clamp(10rem,23vw,27rem)] sideways:[--panel-w:clamp(15rem,34vw,19rem)]">
       <Botanical kind="fern" seed={12} depth={14} className="bottom-(--chrome-bot) left-0 w-[12vw] text-forest-700/12" />
 
       <div className="safe pane h-full">
@@ -537,10 +602,24 @@ export default function FloorPlan({ at }) {
           flat ? '' : 'pointer-events-none translate-y-8 opacity-0 landscape:translate-x-8 landscape:translate-y-0'
         }`}
       >
-        {panelFlat && <FlatPanel tower={tower} floor={floor} flat={panelFlat} mode={showing} onClose={() => show(floor.n, null)} onView={() => setViewing(true)} onMode={setMode} />}
+        {panelFlat && (
+          <FlatPanel
+            key={panelFlat.id}
+            tower={tower}
+            floor={floor}
+            flat={panelFlat}
+            mode={showing}
+            vs={vs}
+            onClose={() => show(floor.n, null)}
+            onView={() => setViewing(true)}
+            onMode={setMode}
+            onCompare={compare}
+          />
+        )}
       </div>
 
       {viewing && flat && <HomeView tower={tower} floor={floor} flat={flat} onClose={() => setViewing(false)} />}
+      {comparing && <FloorViewsCard tower={tower} floor={floor} flat={flat} vs={vs} onPick={compare} onClose={endCompare} />}
     </section>
   )
 }

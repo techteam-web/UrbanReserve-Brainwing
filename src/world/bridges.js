@@ -2,8 +2,24 @@ import * as THREE from 'three'
 import WATER from '../data/water.json'
 import { SITE } from '../data/content'
 import { toLocal } from './geo'
-import { ROAD_LOOKS } from './style'
-import { moonlit } from './night'
+
+// The roads' looks by kind (the old flat map's: colour, width at zoom stops, dash, the zoom they appear
+// from), which the bridges are painted in
+const ROAD_LOOKS = {
+  path: { color: '#c4cad0', width: [14, 0.3, 18, 1.6], dash: [2, 2], min: 14 },
+  minor: { color: '#c4cad0', width: [12, 0.4, 16, 2.4, 19, 9], min: 12 },
+  street: { color: '#8e9aa7', width: [10, 0.6, 15, 3.4, 19, 16] },
+  primary: { color: '#4d5d70', width: [9, 0.8, 15, 4.6, 19, 22] },
+  trunk: { color: '#324357', width: [8, 1.2, 15, 7, 19, 30] },
+  rail: { color: '#7b8794', width: [10, 0.6, 16, 2.2], dash: [3, 2] },
+}
+// moonlight: darker, and leaning to blue ('#rrggbb' in and out)
+const moonlit = (hex) => {
+  const c = [1, 3, 5].map((k) => parseInt(hex.slice(k, k + 2), 16))
+  const out = [Math.min(255, c[0] * 0.3 + 3), Math.min(255, c[1] * 0.38 + 8), Math.min(255, c[2] * 0.52 + 16)]
+  return `#${out.map((v) => Math.round(v).toString(16).padStart(2, '0')).join('')}`
+}
+
 
 /*
  * The bridges over the water. The map paints its roads and railways flat on the ground, and the
@@ -152,7 +168,7 @@ export function createBridges() {
         material.visible = px > 0
       }
     },
-    // how far into the night (0..1): moonlit, as the map's own roads go (night.js)
+    // how far into the night (0..1): moonlit, as the map goes
     setNight(k) {
       for (const { day, night, material } of Object.values(kinds)) material.uniforms.uColor.value.copy(day).lerp(night, k)
     },

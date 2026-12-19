@@ -2,14 +2,11 @@ import { useRef, useState } from 'react'
 import { gsap, useGSAP, reduced } from '../gsap/gsapConfig'
 import { useIntro } from '../hooks/useIntro'
 import { useDeck } from '../hooks/useDeck'
-import { DeckPager } from '../components/Deck'
 import { OVERVIEW } from '../data/content'
 import { Mark } from '../art/Brand'
 import Botanical from '../art/Botanical'
 import SunBirds from '../art/SunBirds'
 import Terrain from '../art/Terrain'
-
-const EMBOSS = 'text-paper-deep [filter:drop-shadow(1px_1px_0_rgb(255_255_255/0.95))_drop-shadow(-1px_-1px_0.5px_rgb(60_40_20/0.14))]'
 
 function Breaker() {
   const b = OVERVIEW.breaker
@@ -52,7 +49,7 @@ function Welcome() {
             ))}
           </p>
           <p data-in className="display mt-[1vh] text-[clamp(2rem,6vh,4.8rem)] font-normal">{w.name}</p>
-          <dl className="mt-[5vh] flex gap-[4vw]">
+          <dl className="mt-[5vh] grid grid-cols-2 gap-x-[6vw] gap-y-[3vh] lg:w-max lg:grid-cols-3 lg:gap-x-[3.5vw] lg:gap-y-[3.5vh]">
             {w.stats.map((s) => (
               <div key={s.label} data-in>
                 <dt className="font-display text-[clamp(2rem,5vh,3.6rem)] leading-none text-gold-lit">{s.value}</dt>
@@ -66,39 +63,43 @@ function Welcome() {
   )
 }
 
-// The architect's message, laid out as Rustomjee's features give their chairman's: on a quiet paper
-// ground, his photograph run off the left edge of the screen, unframed, and beside it his message in
-// his own words, set small and flush right, signed beneath. Upright, the photograph comes first.
-function Architect() {
-  const a = OVERVIEW.architect
+// A message, laid out as Rustomjee's features give their chairman's: on a quiet paper ground, the
+// portrait run off one edge of the screen, unframed, and beside it the message in its author's own
+// words, set small and flush to the far side, signed beneath. Upright, the portrait comes first. The
+// architect's has his portrait on the left; `flip` puts it on the right (the landscape architect's).
+function Message({ m, flip = false }) {
   return (
-    // the photograph keeps its own shape (1350 × 1080): as tall as the room between the bars allows,
-    // up to 46% of the screen's width
-    <div className="absolute inset-0 bg-paper text-forest-900 [--pw:min(46vw,calc((100dvh-var(--chrome-top)-var(--chrome-bot)-4vh)*1.25))]">
-      <div aria-hidden="true" className="absolute inset-0 bg-[radial-gradient(ellipse_at_80%_20%,rgb(255_255_255/0.7),transparent_55%),radial-gradient(ellipse_at_60%_95%,var(--color-paper-deep),transparent_60%)]" />
-      {/* landscape: off the left edge, in the middle of the room between the bars */}
-      <figure data-fade className="absolute left-0 top-[calc((var(--chrome-top)+100%-var(--chrome-bot))/2)] hidden aspect-[1350/1080] w-(--pw) -translate-y-1/2 landscape:block">
-        <img src={a.image} alt={`${a.name}, ${a.role}`} className="size-full object-cover" />
+    // the portrait keeps its own shape (`aspect`): as tall as the room between the bars allows, up to
+    // 40% of the screen's width
+    <div className="absolute inset-0 bg-paper text-forest-900 [--pw:min(40vw,calc((100dvh-var(--chrome-top)-var(--chrome-bot)-4vh)*var(--ar)))]" style={{ '--ar': m.aspect }}>
+      <div aria-hidden="true" className={`absolute inset-0 ${flip ? 'bg-[radial-gradient(ellipse_at_20%_20%,rgb(255_255_255/0.7),transparent_55%),radial-gradient(ellipse_at_40%_95%,var(--color-paper-deep),transparent_60%)]' : 'bg-[radial-gradient(ellipse_at_80%_20%,rgb(255_255_255/0.7),transparent_55%),radial-gradient(ellipse_at_60%_95%,var(--color-paper-deep),transparent_60%)]'}`} />
+      {/* landscape: off the edge, in the middle of the room between the bars */}
+      <figure
+        data-fade
+        className={`absolute top-[calc((var(--chrome-top)+100%-var(--chrome-bot))/2)] hidden w-(--pw) -translate-y-1/2 landscape:block ${flip ? 'right-0' : 'left-0'}`}
+        style={{ aspectRatio: m.aspect }}
+      >
+        <img src={m.image} alt={`${m.name}, ${m.role}`} className="size-full object-cover" />
       </figure>
 
-      <div className="safe pane relative flex h-full flex-col justify-center-safe landscape:items-end landscape:pl-[calc(var(--pw)+clamp(2rem,5vw,6rem))]">
-        {/* upright: first, in the flow, edge to edge */}
-        <figure data-in className="-mx-(--gutter) mb-[4vh] aspect-[1350/1080] shrink-0 landscape:hidden">
-          <img src={a.image} alt="" className="size-full object-cover" />
+      <div className={`safe pane relative flex h-full flex-col justify-center-safe [@media(max-height:32rem)]:pb-[calc(var(--chrome-bot)+var(--watermark-h)+0.5rem)] ${flip ? 'landscape:items-start landscape:pr-[calc(var(--pw)+clamp(2rem,5vw,6rem))]' : 'landscape:items-end landscape:pl-[calc(var(--pw)+clamp(2rem,5vw,6rem))]'}`}>
+        {/* upright: first, in the flow, a band across the screen with the face in it */}
+        <figure data-in className="-mx-(--gutter) mb-[4vh] h-[38vh] shrink-0 landscape:hidden">
+          <img src={m.image} alt="" className="size-full object-cover object-[50%_25%]" />
         </figure>
-        <div className="max-w-[36rem] landscape:text-right [@media(max-height:32rem)]:mb-[calc(var(--watermark-h)+0.25rem)]">
-          <p data-in className="label text-gold-deep [@media(max-height:32rem)]:hidden">{a.eyebrow}</p>
+        <div className={`max-w-[36rem] ${flip ? '' : 'landscape:text-right'}`}>
+          <p data-in className="label text-gold-deep [@media(max-height:32rem)]:hidden">{m.eyebrow}</p>
           <div className="mt-[3vh] space-y-[1.8vh] text-[clamp(0.84rem,1.8vh,1.08rem)] leading-[1.8] text-forest-900/80 [@media(max-height:32rem)]:mt-0 [@media(max-height:32rem)]:space-y-1.5 [@media(max-height:32rem)]:text-[0.8rem] [@media(max-height:32rem)]:leading-snug">
             {/* a phone on its side keeps the first two, so the signature stays in sight */}
-            {a.message.map((m, i) => (
-              <p key={m.slice(0, 24)} data-in className={i > 1 ? '[@media(max-height:32rem)]:hidden' : ''}>
-                {m}
+            {m.message.map((t, i) => (
+              <p key={t.slice(0, 24)} data-in className={i > 1 ? '[@media(max-height:32rem)]:hidden' : ''}>
+                {t}
               </p>
             ))}
           </div>
           <div data-in className="mt-[5vh] [@media(max-height:32rem)]:mt-3">
-            <p className="font-display text-[clamp(1.6rem,4vh,2.8rem)] italic leading-none text-forest-800">{a.name}</p>
-            <p className="label mt-[1.2vh] text-forest-900/55">{a.role}</p>
+            <p className="font-display text-[clamp(1.6rem,4vh,2.8rem)] italic leading-none text-forest-800">{m.name}</p>
+            <p className="label mt-[1.2vh] text-forest-900/55">{m.role}</p>
           </div>
         </div>
       </div>
@@ -106,28 +107,68 @@ function Architect() {
   )
 }
 
-// The architect's vision, laid out as the landscape vision is: a heading, his line, two short
-// paragraphs, and beside them the two towers he describes, in an arched window.
+const Architect = () => <Message m={OVERVIEW.architect} />
+const LandscapeArchitect = () => <Message m={OVERVIEW.landscapeArchitect} flip />
+
+// The strategic partners, together: on the paper ground, the heading, and the two of them side by
+// side, each his portrait (black and white, as the architects'), his name, his role and his thoughts.
+// Upright, one above the other, the portrait beside the words.
+function Partners() {
+  const p = OVERVIEW.partners
+  return (
+    <div className="absolute inset-0 bg-paper text-forest-900">
+      <div aria-hidden="true" className="absolute inset-0 bg-[radial-gradient(ellipse_at_50%_10%,rgb(255_255_255/0.7),transparent_55%),radial-gradient(ellipse_at_50%_100%,var(--color-paper-deep),transparent_60%)]" />
+      <div className="safe pane relative grid h-full grid-cols-[minmax(0,1fr)] content-center-safe gap-[4vh] landscape:gap-[5vh] [@media(max-height:32rem)]:pb-[calc(var(--chrome-bot)+var(--watermark-h)+0.5rem)]">
+        <div className="text-center">
+          <h2 data-in className="display text-[clamp(1.6rem,min(5.5vh,7vw),4rem)] font-normal leading-[1.02] text-forest-800 [@media(max-height:32rem)]:text-[1.4rem]">
+            {p.title}
+          </h2>
+        </div>
+        <ul className="mx-auto grid w-full max-w-[80rem] grid-cols-[minmax(0,1fr)] gap-[3vh] landscape:grid-cols-2 landscape:gap-[4vw]">
+          {p.people.map((m) => (
+            <li key={m.name} data-in className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-[clamp(1rem,2.5vw,2.5rem)]">
+              <img
+                src={m.image}
+                alt={`${m.name}, ${m.role}`}
+                className="h-[min(19vh,46vw)] w-auto object-cover landscape:h-[min(40vh,19vw)] [@media(max-height:32rem)]:h-[46vh]"
+                style={{ aspectRatio: m.aspect }}
+              />
+              <div>
+                <p className="font-display text-[clamp(1.3rem,3.2vh,2.2rem)] italic leading-none text-forest-800">{m.name}</p>
+                <p className="label mt-[1vh] text-forest-900/55">{m.role}</p>
+                <p className="mt-[2vh] text-[clamp(0.8rem,1.65vh,1rem)] leading-[1.7] text-forest-900/80 [@media(max-height:32rem)]:mt-1.5 [@media(max-height:32rem)]:text-[0.74rem] [@media(max-height:32rem)]:leading-snug">{m.thought}</p>
+              </div>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </div>
+  )
+}
+
+// The architect's vision over the towers he describes: the landscape elevation across the whole
+// screen, a shade from the left (from the foot on a portrait screen), and on it his heading, his line
+// and two short paragraphs, in ivory.
 function Vision() {
   const v = OVERVIEW.vision
   return (
-    <div className="absolute inset-0 bg-paper text-forest-900">
-      <img src={OVERVIEW.landscape.texture} alt="" aria-hidden="true" className="absolute inset-0 h-full w-full object-cover opacity-[0.07] mix-blend-multiply" />
-      <Botanical kind="star" seed={9} depth={12} className={`bottom-0 right-[2%] w-[44%] ${EMBOSS}`} />
-      <div className="safe pane relative grid h-full grid-cols-[minmax(0,1fr)] items-center gap-[4vh] [align-content:safe_center] landscape:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)] landscape:gap-[4vw] lg:pl-[8vw]">
-        <div className="max-w-[38rem]">
-          <p data-in className="label text-gold-deep [@media(max-height:32rem)]:hidden">{v.eyebrow}</p>
-          <h2 data-in className="display mt-[1.4vh] text-[clamp(1.6rem,min(6vh,8.6vw),4.6rem)] font-normal leading-[1.02] text-forest-800">
+    <div className="absolute inset-0 bg-forest-950 text-ivory">
+      <img data-kb src={v.image} alt="The two staggered towers of Urban Reserve over their forest" className="absolute inset-0 h-full w-full object-cover object-[64%_50%] will-change-transform" />
+      <div className="absolute inset-0 bg-linear-to-t from-forest-950/90 via-forest-950/45 to-transparent landscape:bg-linear-to-r landscape:from-forest-950/85 landscape:via-forest-950/45 landscape:via-45% landscape:to-transparent landscape:to-70%" />
+      <div className="safe pane relative grid h-full grid-cols-[minmax(0,1fr)] content-end-safe pb-(--chrome-bot) landscape:[align-content:safe_center] lg:pl-[8vw]">
+        <div className="max-w-[36rem] landscape:max-w-[min(36rem,42vw)]">
+          <p data-in className="label text-gold-lit [@media(max-height:32rem)]:hidden">{v.eyebrow}</p>
+          <h2 data-in className="display mt-[1.4vh] text-[clamp(1.6rem,min(6vh,8.6vw),4.6rem)] font-normal leading-[1.02] [text-shadow:0_2px_30px_rgb(0_0_0/0.35)]">
             {v.title.map((t) => (
               <span key={t} className="block">
                 {t}
               </span>
             ))}
           </h2>
-          <p data-in className="display mt-[1.6vh] text-[clamp(1.05rem,2.7vh,1.9rem)] text-balance text-ember-deep">
+          <p data-in className="display mt-[1.6vh] text-[clamp(1.05rem,2.7vh,1.9rem)] text-balance text-gold-lit">
             {v.line}
           </p>
-          <div className="mt-[3vh] space-y-[1.6vh] text-[clamp(0.82rem,1.75vh,1.05rem)] leading-relaxed text-forest-900/75 [@media(max-height:32rem)]:mt-2">
+          <div className="mt-[3vh] space-y-[1.6vh] text-[clamp(0.82rem,1.75vh,1.05rem)] leading-relaxed text-ivory/80 [@media(max-height:32rem)]:mt-2">
             {v.body.map((b, i) => (
               <p key={b.slice(0, 24)} data-in className={i ? '' : '[@media(max-height:32rem)]:hidden'}>
                 {b}
@@ -135,9 +176,6 @@ function Vision() {
             ))}
           </div>
         </div>
-        <figure data-in className="aspect-[3/4] h-[min(28vh,60vw)] justify-self-center overflow-hidden rounded-t-full shadow-[0_40px_80px_-40px_rgb(20_52_41/0.55)] landscape:h-[min(58vh,34vw)] [@media(max-height:32rem)]:hidden">
-          <img src={v.image} alt="The two staggered towers of Urban Reserve over their forest, at dusk" className="size-full object-cover object-[55%_40%]" />
-        </figure>
       </div>
     </div>
   )
@@ -230,17 +268,6 @@ function Building() {
       <div className="safe relative flex flex-col justify-center portrait:pb-[2vh] landscape:pr-[3vw]">
         <Botanical kind="leaf" seed={3} depth={12} className="bottom-0 left-[3vw] hidden w-[9vw] text-gold/15 lg:block" />
         <h2 data-in className="display mt-[2vh] text-[clamp(2.2rem,7vh,5.2rem)] font-normal">{b.title}</h2>
-        <div data-in className="mt-[4vh] flex gap-2">
-          {b.views.map((v) => (
-            <button
-              key={v.id}
-              onClick={() => setView(v.id)}
-              className={`label rounded-full border px-5 py-2.5 transition-colors duration-500 ${view === v.id ? 'border-gold bg-gold text-forest-950' : 'border-ivory/30 hover:border-ivory/70'}`}
-            >
-              {v.label}
-            </button>
-          ))}
-        </div>
       </div>
       {/* The renders are tall, so the whole tower stands at full height in the middle of the panel,
           nothing of it cropped, and the render's own sky and street run on out to the panel's edges:
@@ -266,6 +293,21 @@ function Building() {
         ))}
         <div className="absolute inset-x-0 bottom-0 h-[16vh] bg-linear-to-t from-forest-950/45 to-transparent" />
         <Terrain side="right" seed={19} amp={65} className="absolute inset-y-0 left-0 hidden h-full w-[3vw] text-forest-900 landscape:block" />
+        {/* the time of day, at the foot of the render, above the slides' own controls */}
+        <div data-in className="absolute inset-x-0 bottom-[calc(var(--dock-band)+1rem)] flex justify-center">
+          <div role="group" aria-label="Time of day" className="flex gap-1 rounded-full border border-ivory/20 bg-forest-950/45 p-1 backdrop-blur-md">
+            {b.views.map((v) => (
+              <button
+                key={v.id}
+                onClick={() => setView(v.id)}
+                aria-pressed={view === v.id}
+                className={`label rounded-full px-5 py-2.5 transition-colors duration-500 ${view === v.id ? 'bg-gold text-forest-950' : 'text-ivory/80 hover:text-ivory'}`}
+              >
+                {v.label}
+              </button>
+            ))}
+          </div>
+        </div>
       </div>
     </div>
   )
@@ -296,22 +338,25 @@ function Lobby() {
 const SLIDES = [
   { id: 'living', label: 'Living', C: Breaker },
   { id: 'welcome', label: 'Welcome', C: Welcome },
+  // the people behind it, one after the other: the architect, the landscape architect, the partners
   { id: 'architect', label: 'Architect', C: Architect },
+  { id: 'landscape-architect', label: 'Landscape architect', C: LandscapeArchitect },
+  { id: 'partners', label: 'Strategic partners', C: Partners },
   { id: 'vision', label: 'Vision', C: Vision },
   { id: 'landscape', label: 'Landscape', C: Landscape },
   { id: 'forest', label: 'Forest', C: Forest },
   { id: 'building', label: 'Building', C: Building },
   { id: 'lobby', label: 'Lobby', C: Lobby },
 ]
-const PAGER_TONE = ['light', 'dark', 'light', 'light', 'dark', 'dark', 'dark', 'dark']
 /**
- * The overview (Features, in the dock) as a run of slides. They can be paged with the controls just above the dock, the
- * arrow keys or a swipe (never the wheel); they only move when asked, and the last leads back round to the first.
+ * The overview (Features, in the dock) as a run of slides, with no controls on screen (the client, Dec
+ * 2026): they are paged with the arrow keys or a swipe, a mouse dragged across them as well (never the
+ * wheel); they only move when asked, and the last leads back round to the first.
  */
 export default function Overview() {
   const root = useRef(null)
   useIntro(root)
-  const { idx, nav } = useDeck(root, SLIDES.length)
+  useDeck(root, SLIDES.length, { drag: true })
 
   // the welcome's picture drifts slowly in and out
   useGSAP(
@@ -322,14 +367,13 @@ export default function Overview() {
   )
 
   return (
-    // the slides keep their words clear of the controls as well as the dock
-    <section ref={root} className="screen bg-forest-950 [--chrome-bot:calc(var(--dock-band)+3.5rem)]">
+    // a picture dragged would carry the picture off rather than the slide
+    <section ref={root} onDragStart={(e) => e.preventDefault()} className="screen bg-forest-950 select-none pointer-fine:cursor-grab pointer-fine:active:cursor-grabbing">
       {SLIDES.map(({ id, C }, i) => (
         <div key={id} data-slide data-defer={i ? '' : undefined} className="absolute inset-0 overflow-hidden">
           <C />
         </div>
       ))}
-      <DeckPager labels={SLIDES.map((s) => s.label)} idx={idx} nav={nav} dark={PAGER_TONE[idx] === 'dark'} label="Features slides" />
     </section>
   )
 }

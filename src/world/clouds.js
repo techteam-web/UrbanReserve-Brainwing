@@ -94,7 +94,9 @@ float density(vec2 p, vec4 L, vec2 wind) {
 // One deck along the ray: premultiplied colour, and hit distance in w (or -1).
 vec4 deck(vec3 ro, vec3 rd, vec4 L, vec2 wind, out float t) {
   t = -1.0;
-  if (abs(rd.z) < 1e-4) return vec4(0.0);
+  // a deck with no cover is no deck: its noise's highest bumps still broke through it as stray
+  // wisps (one drifted at rooftop height among the towers)
+  if (abs(rd.z) < 1e-4 || L.z + uMist <= 0.001) return vec4(0.0);
   float tt = (L.x - ro.z) / rd.z;
   if (tt <= 0.0) return vec4(0.0);
   t = tt;
@@ -143,7 +145,7 @@ void main() {
   vec4 c = aFirst ? A + B * (1.0 - A.a) : B + A * (1.0 - B.a);
 
   // cloud shadows on the ground under the low deck, where the building doesn't stand in front of it
-  if (rd.z < 0.0 && -ro.z / rd.z < tb) {
+  if (rd.z < 0.0 && -ro.z / rd.z < tb && uA.z + uMist > 0.001) {
     float tg = -ro.z / rd.z;
     vec2 g = ro.xy + rd.xy * tg;
     float s = density(g + uSun.xy / max(uSun.z, 0.2) * uA.x, uA, vec2(7.0, 2.5));
