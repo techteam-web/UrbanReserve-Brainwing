@@ -177,15 +177,17 @@ function Film({ onDone }) {
       <div data-veil className="absolute inset-0 bg-forest-950 opacity-0" />
       <div data-shade className="home-shade absolute inset-0 opacity-0" />
       {/* a soft shade behind the logo keeps its finer letters clear of the bright sky */}
-      <div data-glow className="absolute inset-0 bg-[radial-gradient(ellipse_42%_36%_at_50%_47%,rgb(13_35_29/0.5),transparent)] opacity-0" />
+      <div data-glow className="absolute inset-0 bg-[radial-gradient(ellipse_42%_36%_at_50%_47%,rgb(13_35_29/0.5),transparent)] opacity-0 lg:bg-[radial-gradient(ellipse_36%_40%_at_22%_47%,rgb(13_35_29/0.55),transparent)]" />
 
-      <div className="absolute inset-0 grid place-items-center px-6 pb-[4vh]">
+      {/* on a wide screen the logo draws itself on the left, over the trees, where Home's name rests and
+          its mark lands, never over the towers the film ends on (the team, Dec 2026) */}
+      <div className="absolute inset-0 grid place-items-center px-6 pb-[4vh] lg:justify-items-start lg:pl-[max(var(--gutter),5vw)]">
         <span
           ref={logo}
           data-brand
           role="img"
           aria-label="Urban Reserve, Naturally Elevated Living"
-          className="block w-[min(84vw,26rem)] text-gold-lit [filter:drop-shadow(0_6px_30px_rgb(0_0_0/0.45))] lg:w-[min(44vw,62vh)]"
+          className="block w-[min(84vw,26rem)] text-gold-lit [filter:drop-shadow(0_6px_30px_rgb(0_0_0/0.45))] lg:w-[min(34vw,52vh)]"
           dangerouslySetInnerHTML={{ __html: logoSvg }}
         />
       </div>

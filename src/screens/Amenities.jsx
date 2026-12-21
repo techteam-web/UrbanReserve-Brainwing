@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { Observer } from 'gsap/Observer'
 import { CustomEase } from 'gsap/CustomEase'
 import { gsap, useGSAP, reduced } from '../gsap/gsapConfig'
@@ -90,6 +91,8 @@ function Slides({ start, onPlans, onShow }) {
   const cur = useRef(start)
   const busy = useRef(false)
   const [idx, setIdx] = useState(start)
+  // the name on show, which trades over halfway through a turn (the counter moves at once)
+  const [shown, setShown] = useState(start)
   const photos = AMENITY_RENDERS
   const nav = useRef({ next: () => {}, prev: () => {} })
 
@@ -109,6 +112,7 @@ function Slides({ start, onPlans, onShow }) {
         if (reduced()) {
           gsap.set(from, { autoAlpha: 0, zIndex: 0 })
           gsap.set(to, { autoAlpha: 1, zIndex: 1 })
+          setShown(n)
           return
         }
         busy.current = true
@@ -138,13 +142,13 @@ function Slides({ start, onPlans, onShow }) {
             .to(pic(from), { yPercent: 30 }, 0)
             .to(from, { clipPath: foot }, 0)
         }
-        // the name trades places as the picture turns over
-        tl.fromTo('[data-name]', { y: 0, autoAlpha: 1 }, { y: -18, autoAlpha: 0, duration: 0.35, ease: 'power2.in' }, 0).fromTo(
-          '[data-name]',
-          { y: 18, autoAlpha: 0 },
-          { y: 0, autoAlpha: 1, duration: 0.7, ease: 'power3.out', immediateRender: false },
-          0.5,
-        )
+        // The name trades places as the picture turns over: the old one slides away through its line's
+        // mask the way the pictures go, the new one is set and slides in after it (it used to change
+        // first, so the new name went out and came back in: a blink)
+        tl.to('[data-name]', { yPercent: -dir * 105, duration: 0.5, ease: 'power2.in', stagger: 0.04 }, 0.05)
+          // (set once both lines are out of sight, and at once, before the new one comes in)
+          .call(() => flushSync(() => setShown(n)), null, 0.62)
+          .fromTo('[data-name]', { yPercent: dir * 105 }, { yPercent: 0, duration: 0.85, ease: 'power3.out', stagger: 0.06, immediateRender: false }, 0.64)
       })
       const next = () => go((cur.current + 1) % photos.length, 1)
       const prev = () => go((cur.current - 1 + photos.length) % photos.length, -1)
@@ -181,6 +185,7 @@ function Slides({ start, onPlans, onShow }) {
   }, [idx, photos])
 
   const p = photos[idx]
+  const named = photos[shown]
   return (
     <div ref={ref} className="absolute inset-0 overflow-hidden bg-forest-950 text-ivory">
       <div data-stage className="absolute inset-0">
@@ -205,12 +210,17 @@ function Slides({ start, onPlans, onShow }) {
 
       <div className="absolute inset-x-(--gutter) bottom-(--chrome-bot) z-[4] mb-[calc(var(--watermark-h)+0.5rem)] flex flex-wrap items-end justify-between gap-x-8 gap-y-4">
         <div data-in className="min-w-0">
-          <p data-name className="label text-[max(0.58rem,9px)] tracking-[0.2em] text-ivory/65">
-            {p.where} <span className="text-ivory/35">·</span> {p.heading}
-          </p>
-          <h2 data-name className="display mt-[1vh] text-[clamp(1.7rem,min(6vh,9vw),4.4rem)] font-normal leading-[1.02]">
-            {p.label}
-          </h2>
+          {/* each line in a mask of its own, for its name to slide through */}
+          <div className="overflow-hidden">
+            <p data-name className="label text-[max(0.58rem,9px)] tracking-[0.2em] text-ivory/65">
+              {named.where} <span className="text-ivory/35">·</span> {named.heading}
+            </p>
+          </div>
+          <div className="mt-[1vh] -mb-[0.16em] overflow-hidden pb-[0.16em]">
+            <h2 data-name className="display text-[clamp(1.7rem,min(6vh,9vw),4.4rem)] font-normal leading-[1.02]">
+              {named.label}
+            </h2>
+          </div>
         </div>
         <div data-in className="flex items-center gap-4">
           <p className="label tabular-nums text-[max(0.6rem,9px)] tracking-[0.2em]" aria-live="polite">

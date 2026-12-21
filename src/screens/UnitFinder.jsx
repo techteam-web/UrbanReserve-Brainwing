@@ -8,6 +8,7 @@ import { ALL_TOWERS, AREA, areaOf, finder, homesOf, isJodi, sqft } from '../data
 import KeyPlan from '../components/KeyPlan'
 import { Mark, Pill } from '../components/Pill'
 import Botanical from '../art/Botanical'
+import { Icon } from '../components/ui'
 import ModeSwitch from './ModeSwitch'
 import PlanSheet from './PlanSheet'
 import CompareSheet from './CompareSheet'
@@ -28,7 +29,12 @@ function Tray({ picked, onRemove, onClear, onCompare }) {
           {units.map((u) => (
             <li key={u.id} className="flex items-center gap-0.5 rounded-full bg-white py-0.5 pl-3 pr-0.5 text-forest-900 ring-1 ring-forest-900/15">
               <span className="text-[max(0.7rem,10.5px)]">{u.label}</span>
-              <button onClick={() => onRemove(u.id)} aria-label={`Take ${u.label} out of the comparison`} title="Take out" className="grid size-7 place-items-center rounded-full transition-colors duration-300 hover:bg-forest-900/10">
+              <button
+                onClick={() => onRemove(u.id)}
+                aria-label={`Take ${u.label} out of the comparison`}
+                title="Take out"
+                className="grid size-7 place-items-center rounded-full transition-colors duration-300 hover:bg-forest-900/10"
+              >
                 <svg viewBox="0 0 24 24" className="size-3" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
                   <path d="M6 6l12 12M18 6L6 18" />
                 </svg>
@@ -50,27 +56,57 @@ function Tray({ picked, onRemove, onClear, onCompare }) {
   )
 }
 
-// A home as a plan card: the tick to compare it, its drawing (which opens it large) and what it is.
-function HomeCard({ unit, picked, full, onPick, onOpen }) {
+// A home as a plan card: the tick to compare it, its drawing (which opens it large) and what it is. A
+// jodi is the only one of its kind, with nothing to set beside it (the team, Dec 2026): in place of the
+// tick, the way to its view.
+function HomeCard({ unit, picked, full, onPick, onOpen, onView }) {
   const label = picked ? `Take ${unit.label} out of the comparison` : full ? 'Three homes are picked: take one out first' : `Add ${unit.label} to compare`
   return (
-    <article data-card className={`group relative flex flex-col overflow-hidden rounded-[1.1rem] bg-white ring-1 transition-[box-shadow] duration-300 ${picked ? 'ring-2 ring-ember' : 'ring-forest-900/10 hover:shadow-[0_26px_50px_-30px_rgb(20_52_41/0.55)] hover:ring-forest-900/25'}`}>
-      <button
-        onClick={onPick}
-        aria-pressed={picked}
-        aria-label={label}
-        title={label}
-        disabled={full && !picked}
-        className={`absolute left-2.5 top-2.5 z-10 grid size-8 place-items-center rounded-lg border transition-colors duration-300 enabled:active:scale-90 disabled:cursor-not-allowed disabled:opacity-35 ${
-          picked ? 'border-ember bg-ember text-white' : 'border-forest-900/25 bg-white/95 text-transparent enabled:hover:border-forest-900 enabled:hover:text-forest-900/40'
-        }`}
-      >
-        <Mark check className="size-4" />
-      </button>
+    <article
+      data-card
+      className={`group relative flex flex-col overflow-hidden rounded-[1.1rem] bg-white ring-1 transition-[box-shadow] duration-300 ${picked ? 'ring-2 ring-ember' : 'ring-forest-900/10 hover:shadow-[0_26px_50px_-30px_rgb(20_52_41/0.55)] hover:ring-forest-900/25'}`}
+    >
+      {isJodi(unit) ? (
+        <button
+          onClick={onView}
+          aria-label={`See the view from ${unit.label}`}
+          title="See the view from this home"
+          className="label absolute left-2.5 top-2.5 z-10 flex h-8 items-center gap-1.5 rounded-lg border border-ember bg-ember px-2.5 text-[max(0.52rem,8.5px)] tracking-[0.12em] text-white transition-transform duration-300 active:scale-95"
+        >
+          <Icon name="turn" className="size-3.5" />
+          View
+        </button>
+      ) : (
+        <button
+          onClick={onPick}
+          aria-pressed={picked}
+          aria-label={label}
+          title={label}
+          disabled={full && !picked}
+          className={`absolute left-2.5 top-2.5 z-10 grid size-8 place-items-center rounded-lg border transition-colors duration-300 enabled:active:scale-90 disabled:cursor-not-allowed disabled:opacity-35 ${
+            picked ? 'border-ember bg-ember text-white' : 'border-forest-900/25 bg-white/95 text-transparent enabled:hover:border-forest-900 enabled:hover:text-forest-900/40'
+          }`}
+        >
+          <Mark check className="size-4" />
+        </button>
+      )}
 
-      <button onClick={onOpen} aria-label={`Open ${unit.label}'s plan`} className="relative block aspect-[4/3] w-full overflow-hidden bg-white outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ember [@media(max-height:32rem)]:aspect-[16/9]">
-        <img src={unit.plan} alt={`${unit.label}, ${configOf(unit).label}, floor plan`} loading="lazy" draggable="false" className="size-full object-contain p-[clamp(0.6rem,1.6vh,1.1rem)] transition-transform duration-500 group-hover:scale-[1.03]" />
-        <span aria-hidden="true" className="pointer-events-none absolute inset-0 grid place-items-center bg-forest-950/0 opacity-0 transition-all duration-300 group-hover:bg-forest-950/15 group-hover:opacity-100">
+      <button
+        onClick={onOpen}
+        aria-label={`Open ${unit.label}'s plan`}
+        className="relative block aspect-[4/3] w-full overflow-hidden bg-white outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ember [@media(max-height:32rem)]:aspect-[16/9]"
+      >
+        <img
+          src={unit.plan}
+          alt={`${unit.label}, ${configOf(unit).label}, floor plan`}
+          loading="lazy"
+          draggable="false"
+          className="size-full object-contain p-[clamp(0.6rem,1.6vh,1.1rem)] transition-transform duration-500 group-hover:scale-[1.03]"
+        />
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 grid place-items-center bg-forest-950/0 opacity-0 transition-all duration-300 group-hover:bg-forest-950/15 group-hover:opacity-100"
+        >
           <span className="grid size-10 place-items-center rounded-full bg-white text-forest-900 shadow-[0_10px_24px_-10px_rgb(0_0_0/0.5)]">
             <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true">
               <circle cx="11" cy="11" r="6.5" />
@@ -139,7 +175,18 @@ export default function UnitFinder() {
         return
       }
       if (reduced()) return
-      gsap.fromTo('[data-card]', { autoAlpha: 0, y: 14 }, { autoAlpha: 1, y: 0, duration: 0.55, stagger: 0.035, ease: 'power3.out', overwrite: true })
+      gsap.fromTo(
+        '[data-card]',
+        { autoAlpha: 0, y: 14 },
+        {
+          autoAlpha: 1,
+          y: 0,
+          duration: 0.55,
+          stagger: 0.035,
+          ease: 'power3.out',
+          overwrite: true,
+        },
+      )
     },
     { scope: grid, dependencies: [shown] },
   )
@@ -178,7 +225,7 @@ export default function UnitFinder() {
             <div ref={grid} className="paper-scrollbar mt-[1.8vh] min-h-0 flex-1 landscape:-mr-2 landscape:overflow-y-auto landscape:pr-2">
               <div className="grid grid-cols-1 gap-[clamp(0.7rem,1.2vw,1.1rem)] pb-[calc(var(--watermark-h)+0.75rem)] roomy:grid-cols-2 sideways:grid-cols-3 lg:grid-cols-4">
                 {results.map((u) => (
-                  <HomeCard key={u.id} unit={u} picked={picked.includes(u.id)} full={full} onPick={() => pick(u.id)} onOpen={() => setSheet(u)} />
+                  <HomeCard key={u.id} unit={u} picked={picked.includes(u.id)} full={full} onPick={() => pick(u.id)} onOpen={() => setSheet(u)} onView={() => setSheet({ ...u, asking: true })} />
                 ))}
               </div>
             </div>
@@ -187,16 +234,20 @@ export default function UnitFinder() {
       </div>
 
       {comparing && (
-        <CompareSheet
-          ids={picked}
-          paused={!!sheet}
-          onRemove={pick}
-          onOpen={setSheet}
-          onViews={() => go('residences', compareQuery(homesOf(picked), true))}
-          onClose={() => setComparing(false)}
+        <CompareSheet ids={picked} paused={!!sheet} onRemove={pick} onOpen={setSheet} onViews={() => go('residences', compareQuery(homesOf(picked), true))} onClose={() => setComparing(false)} />
+      )}
+      {sheet && (
+        <PlanSheet
+          key={sheet.id}
+          unit={sheet}
+          views
+          asking={!!sheet.asking}
+          picked={picked.includes(sheet.id)}
+          canPick={!full && canPick(sheet.id)}
+          onPick={isJodi(sheet) ? undefined : () => pick(sheet.id)}
+          onClose={() => setSheet(null)}
         />
       )}
-      {sheet && <PlanSheet unit={sheet} picked={picked.includes(sheet.id)} canPick={!full && canPick(sheet.id)} onPick={() => pick(sheet.id)} onClose={() => setSheet(null)} />}
     </section>
   )
 }

@@ -1,5 +1,5 @@
 // Driving routes from the reserve to every place in LOCATION, along OpenStreetMap roads (the same
-// roads the Residences map draws), saved to src/data/routes.json. Re-run whenever SITE or a place
+// roads the Residences map draws), and the paths of its corridors, saved to src/data/routes.json. Re-run whenever SITE or a place
 // moves:   npm run routes
 // Uses the public OSRM demo server, which asks for no more than one request a second.
 import { writeFileSync } from 'node:fs'
@@ -31,6 +31,20 @@ for (const { mins, places } of LOCATION.rings) {
   }
 }
 
-const data = { origin: SITE.at, source: 'OSRM, © OpenStreetMap contributors', generated: new Date().toISOString().slice(0, 10), routes }
+// and the roads and metro line the Connectivity view lights (LOCATION.corridors), each along its road
+// through its own points
+const corridors = {}
+for (const c of LOCATION.corridors ?? []) {
+  const url = `https://router.project-osrm.org/route/v1/driving/${c.via.map((p) => p.join(',')).join(';')}?overview=full&geometries=geojson`
+  const res = await fetch(url, { headers: { 'User-Agent': 'urban-reserve-routes/1.0' } })
+  const body = await res.json()
+  const r = body.routes?.[0]
+  if (body.code !== 'Ok' || !r) throw new Error(`${c.name}: ${body.code} ${body.message ?? ''}`)
+  corridors[c.name] = { km: Math.round(r.distance / 100) / 10, path: r.geometry.coordinates.map(round).filter((p, i, a) => !i || p[0] !== a[i - 1][0] || p[1] !== a[i - 1][1]) }
+  console.log(`${c.name.padEnd(30)} ${corridors[c.name].km} km, ${corridors[c.name].path.length} points`)
+  await wait(1100)
+}
+
+const data = { origin: SITE.at, source: 'OSRM, © OpenStreetMap contributors', generated: new Date().toISOString().slice(0, 10), routes, corridors }
 writeFileSync(OUT, JSON.stringify(data) + '\n')
 console.log(`wrote ${OUT.pathname}`)

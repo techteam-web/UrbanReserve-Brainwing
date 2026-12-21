@@ -112,41 +112,9 @@ function Message({ m, flip = false }) {
 const Architect = () => <Message m={OVERVIEW.architect} />
 const LandscapeArchitect = () => <Message m={OVERVIEW.landscapeArchitect} flip />
 
-// The strategic partners, together: on the paper ground, the heading, and the two of them side by
-// side, each his portrait (black and white, as the architects'), his name, his role and his thoughts.
-// Upright, one above the other, the portrait beside the words.
-function Partners() {
-  const p = OVERVIEW.partners
-  return (
-    <div className="absolute inset-0 bg-paper text-forest-900">
-      <div aria-hidden="true" className="absolute inset-0 bg-[radial-gradient(ellipse_at_50%_10%,rgb(255_255_255/0.7),transparent_55%),radial-gradient(ellipse_at_50%_100%,var(--color-paper-deep),transparent_60%)]" />
-      <div className="safe pane relative grid h-full grid-cols-[minmax(0,1fr)] content-center-safe gap-[4vh] landscape:gap-[5vh] [@media(max-height:32rem)]:pb-[calc(var(--chrome-bot)+var(--watermark-h)+0.5rem)]">
-        <div className="text-center">
-          <h2 data-in className="display text-[clamp(1.6rem,min(5.5vh,7vw),4rem)] font-normal leading-[1.02] text-forest-800 [@media(max-height:32rem)]:text-[1.4rem]">
-            {p.title}
-          </h2>
-        </div>
-        <ul className="mx-auto grid w-full max-w-[80rem] grid-cols-[minmax(0,1fr)] gap-[3vh] landscape:grid-cols-2 landscape:gap-[4vw]">
-          {p.people.map((m) => (
-            <li key={m.name} data-in className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-[clamp(1rem,2.5vw,2.5rem)]">
-              <img
-                src={m.image}
-                alt={`${m.name}, ${m.role}`}
-                className="h-[min(19vh,46vw)] w-auto object-cover landscape:h-[min(40vh,19vw)] [@media(max-height:32rem)]:h-[46vh]"
-                style={{ aspectRatio: m.aspect }}
-              />
-              <div>
-                <p className="font-display text-[clamp(1.3rem,3.2vh,2.2rem)] italic leading-none text-forest-800">{m.name}</p>
-                <p className="label mt-[1vh] text-forest-900/55">{m.role}</p>
-                <p className="mt-[2vh] text-[clamp(0.8rem,1.65vh,1rem)] leading-[1.7] text-forest-900/80 [@media(max-height:32rem)]:mt-1.5 [@media(max-height:32rem)]:text-[0.74rem] [@media(max-height:32rem)]:leading-snug">{m.thought}</p>
-              </div>
-            </li>
-          ))}
-        </ul>
-      </div>
-    </div>
-  )
-}
+// the strategic partners, a page each, as the architects have (the photograph's side alternating on)
+const PartnerAjitesh = () => <Message m={OVERVIEW.partners[0]} />
+const PartnerJitendra = () => <Message m={OVERVIEW.partners[1]} flip />
 
 // The architect's vision over the towers he describes: the landscape elevation across the whole
 // screen, a shade from the left (from the foot on a portrait screen), and on it his heading, his line
@@ -331,7 +299,8 @@ const SLIDES = [
   // the people behind it, one after the other: the architect, the landscape architect, the partners
   { id: 'architect', label: 'Architect', C: Architect },
   { id: 'landscape-architect', label: 'Landscape architect', C: LandscapeArchitect },
-  { id: 'partners', label: 'Strategic partners', C: Partners },
+  { id: 'partner-ajitesh', label: 'Ajitesh Vishwakarma', C: PartnerAjitesh },
+  { id: 'partner-jitendra', label: 'Jitendra Vishwakarma', C: PartnerJitendra },
   { id: 'vision', label: 'Vision', C: Vision },
   { id: 'landscape', label: 'Landscape', C: Landscape },
   { id: 'forest', label: 'Forest', C: Forest },

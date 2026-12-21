@@ -5,8 +5,11 @@ import { Mark } from '../art/Brand'
 // Positioned every frame by World; the anchor point is the element's top-left corner.
 export function Anchor({ id, register, show, children }) {
   return (
-    <div ref={(el) => register(id, el)} className="invisible absolute left-0 top-0 will-change-transform">
-      <div className={`transition-opacity duration-700 ${show ? 'opacity-[calc(1_-_var(--fog,0))]' : 'pointer-events-none opacity-0'}`}>{children}</div>
+    <div ref={(el) => register(id, el)} data-shown={show} className="invisible absolute left-0 top-0 will-change-transform">
+      {/* hidden, it is out of reach as well as out of sight: a pin's own pointer-events-auto took clicks
+          through the fade, so the places hidden in the overview answered a hover and a click (the team,
+          Dec 2026). Visibility goes last, as the fade ends, and first as it comes back. */}
+      <div className={`transition-[opacity,visibility] duration-700 ${show ? 'opacity-[calc(1_-_var(--fog,0))]' : 'invisible pointer-events-none opacity-0'}`}>{children}</div>
     </div>
   )
 }
@@ -22,16 +25,17 @@ export function Pin({ place, active, dim, onClick }) {
     >
       {/* with no room for it (World marks the anchor data-compact), the pill gives way to the dot */}
       <span
-        className={`flex items-center gap-2.5 rounded-full border py-1 pl-1 pr-3.5 shadow-[0_10px_30px_-10px_rgb(0_0_0/0.6)] backdrop-blur-md transition-[opacity,scale,border-color,background-color] duration-500 in-data-compact:pointer-events-none in-data-compact:scale-75 in-data-compact:opacity-0 ${
-          active ? 'border-gold bg-forest-950/85' : 'border-ivory/15 bg-forest-950/60 group-hover:border-gold/60'
+        className={`flex items-center gap-3 rounded-full border py-1.5 pl-1.5 pr-5 shadow-[0_14px_34px_-10px_rgb(0_0_0/0.65)] backdrop-blur-md transition-[opacity,scale,border-color,background-color] duration-500 in-data-compact:pointer-events-none in-data-compact:scale-75 in-data-compact:opacity-0 ${
+          active ? 'border-gold bg-forest-950/90' : 'border-ivory/15 bg-forest-950/75 group-hover:border-gold/60'
         }`}
       >
-        <span className={`grid size-7 shrink-0 place-items-center rounded-full transition-colors duration-500 ${active ? 'bg-gold text-forest-950' : 'bg-sand text-white'}`}>
-          <Icon name={place.type} className="size-3.5" />
+        {/* (larger and plainer than it was, to read from across the room: the team, Dec 2026) */}
+        <span className={`grid size-9 shrink-0 place-items-center rounded-full transition-colors duration-500 ${active ? 'bg-gold text-forest-950' : 'bg-sand text-white'}`}>
+          <Icon name={place.icon ?? place.type} className="size-[1.15rem]" />
         </span>
-        <span className="whitespace-nowrap font-display text-[0.95rem] italic leading-none text-gold-lit">{place.mins} min</span>
+        <span className="whitespace-nowrap font-display text-[1.2rem] italic leading-none text-gold-lit">{place.mins} min</span>
         <span
-          className={`label grid whitespace-nowrap text-[0.58rem] text-ivory/85 transition-[grid-template-columns,opacity] duration-500 ${
+          className={`label grid whitespace-nowrap text-[0.74rem] tracking-[0.16em] text-ivory transition-[grid-template-columns,opacity] duration-500 ${
             active ? 'grid-cols-[1fr] opacity-100' : 'grid-cols-[0fr] opacity-0 group-hover:grid-cols-[1fr] group-hover:opacity-100'
           }`}
         >

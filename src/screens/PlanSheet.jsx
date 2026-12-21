@@ -1,23 +1,90 @@
-import { useEffect, useEffectEvent, useId, useRef } from 'react'
+import { useEffect, useEffectEvent, useId, useRef, useState } from 'react'
 import { gsap, useGSAP, reduced } from '../gsap/gsapConfig'
-import { configOf } from '../data/content'
-import { ALL_TOWERS, HOME_FLOORS } from '../data/finder'
+import { configOf, floorName, ON_SALE, TOWERS } from '../data/content'
+import { ALL_TOWERS, FLOOR_RANGE, HOME_FLOORS } from '../data/finder'
+import { areasOf } from '../data/rooms'
 import ZoomPan from '../components/ZoomPan'
 import KeyPlan from '../components/KeyPlan'
+import { Icon } from '../components/ui'
 import { CloseButton, Mark, Pill } from '../components/Pill'
+import { HomeView } from './FloorPlan'
+
+const TOWER = TOWERS.find((t) => t.id === ON_SALE)
+const FLOORS = Array.from({ length: FLOOR_RANGE.max - FLOOR_RANGE.min + 1 }, (_, i) => FLOOR_RANGE.max - i)
+
+// Over each balcony and deck on the drawing, a point that opens the view from it: it asks the floor
+// first (the team, Dec 2026: "click the deck, pick the floor, and see the view"). It takes a tap a
+// little way round it too; on hover it deepens and rings rather than growing (an icon scaled inside the
+// zoomed drawing shifted as it went, then snapped back).
+function ViewSpots({ unit, onAsk }) {
+  const spots = (areasOf(unit).balcony ?? []).map(([x, y, w, h]) => [x + w / 2, y + h / 2])
+  return spots.map(([x, y], i) => (
+    <button
+      key={i}
+      onClick={onAsk}
+      aria-label="See the view from here"
+      title="See the view from here"
+      className="group/spot absolute grid size-16 -translate-1/2 place-items-center rounded-full [scale:calc(1/var(--zs,1))]"
+      style={{ left: `${x}%`, top: `${y}%` }}
+    >
+      <span aria-hidden="true" className="spot-pulse absolute left-1/2 top-1/2 size-11 -translate-1/2 rounded-full bg-ember/35" />
+      <span className="relative grid size-8 place-items-center rounded-full border-2 border-white bg-ember text-white shadow-[0_8px_20px_-6px_rgb(120_45_10/0.6)] transition-[background-color,box-shadow] duration-300 group-hover/spot:bg-ember-deep group-hover/spot:shadow-[0_0_0_6px_rgb(236_102_38/0.3),0_8px_20px_-6px_rgb(120_45_10/0.6)]">
+        <Icon name="turn" className="size-4" />
+      </span>
+    </button>
+  ))
+}
+
+// Which floor the view is seen from: every floor of homes, the highest first, over the drawing
+function FloorAsk({ onPick, onClose }) {
+  return (
+    <div role="dialog" aria-label="The floor to see the view from" className="absolute inset-0 z-10 grid place-items-center bg-forest-950/35 p-4 backdrop-blur-[2px]" onClick={onClose}>
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="w-[min(100%,26rem)] rounded-[1.2rem] bg-paper p-[clamp(1rem,2.4vh,1.5rem)] shadow-[0_40px_90px_-30px_rgb(0_0_0/0.7)] ring-1 ring-forest-900/10"
+      >
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <p className="label text-[max(0.56rem,8.5px)] tracking-[0.16em] text-ember-deep">The view from this home</p>
+            <h4 className="display mt-1 text-[clamp(1.3rem,3vh,1.9rem)] text-forest-900">Which floor?</h4>
+          </div>
+          <CloseButton onClick={onClose} label="Not now" />
+        </div>
+        <div className="mt-[1.6vh] grid grid-cols-6 gap-1.5">
+          {FLOORS.map((n) => (
+            <button
+              key={n}
+              onClick={() => onPick(n)}
+              aria-label={floorName(n)}
+              className="label grid h-9 place-items-center rounded-lg bg-forest-900/[0.05] text-[max(0.66rem,10px)] tracking-[0.04em] text-forest-900 transition-colors duration-200 hover:bg-ember hover:text-white active:scale-95"
+            >
+              {n}
+            </button>
+          ))}
+        </div>
+        <p className="mt-[1.4vh] text-[max(0.7rem,10.5px)] leading-snug text-ink/55">The views are from every fifth floor: each floor shows the nearest.</p>
+      </div>
+    </div>
+  )
+}
 
 /**
  * A home's plan, large, over the screen it opens from: the drawing (it zooms with the wheel, a pinch or
  * its buttons), what the home is, where it sits on the floor and its rooms, and, from the finder, a way
- * to add it to the comparison or take it out. Esc, the × or a click outside closes it, Tab stays inside
+ * to add it to the comparison or take it out (not a jodi's: there is no other to set beside it), and
+ * the view from it: its balconies and decks, or the button, ask the floor and open the view from there. Esc, the × or a click outside closes it, Tab stays inside
  * it, and the focus goes back to what opened it.
  */
-export default function PlanSheet({ unit, picked = false, canPick = true, onPick, onClose }) {
+export default function PlanSheet({ unit, picked = false, canPick = true, onPick, onClose, views = false, asking = false }) {
   const root = useRef(null)
   const box = useRef(null)
   const closer = useRef(null)
   const title = useId()
-  const close = useEffectEvent(() => onClose())
+  // with `views` (from the finder), its balconies and decks open the view from them, asking the floor
+  // first; `asking` opens on that question
+  const [ask, setAsk] = useState(asking)
+  const [seen, setSeen] = useState(null)
+  const close = useEffectEvent(() => (seen ? setSeen(null) : ask ? setAsk(false) : onClose()))
 
   // opacity only (not autoAlpha), as a hidden close button couldn't take the focus as it opens
   useGSAP(
@@ -70,7 +137,18 @@ export default function PlanSheet({ unit, picked = false, canPick = true, onPick
         className="absolute inset-x-(--gutter) bottom-[calc(var(--chrome-bot)+var(--watermark-h)+0.5rem)] top-(--chrome-top) grid grid-rows-[minmax(12rem,1fr)_auto] overflow-hidden rounded-[1.4rem] bg-paper shadow-[0_50px_120px_-40px_rgb(0_0_0/0.65)] lg:grid-cols-[minmax(0,1fr)_minmax(19rem,27%)] lg:grid-rows-1"
       >
         <div className="relative bg-white">
-          <ZoomPan key={unit.id} src={unit.plan} alt={`${unit.label}, ${configOf(unit).label}, floor plan`} aspect={unit.aspect} className="absolute inset-0" />
+          <ZoomPan key={unit.id} src={unit.plan} alt={`${unit.label}, ${configOf(unit).label}, floor plan`} aspect={unit.aspect} className="absolute inset-0">
+            {views && <ViewSpots unit={unit} onAsk={() => setAsk(true)} />}
+          </ZoomPan>
+          {views && ask && (
+            <FloorAsk
+              onPick={(n) => {
+                setAsk(false)
+                setSeen(n)
+              }}
+              onClose={() => setAsk(false)}
+            />
+          )}
         </div>
 
         {/* on a tall screen the details sit below the drawing, and scroll if they must */}
@@ -107,14 +185,25 @@ export default function PlanSheet({ unit, picked = false, canPick = true, onPick
             </dl>
           </div>
 
+          {views && (
+            <Pill tone="solid" onClick={() => setAsk(true)} className="mt-[2vh] w-full shrink-0">
+              <Icon name="turn" className="size-4" />
+              View from this home
+            </Pill>
+          )}
           {onPick && (
-            <Pill tone={picked ? 'on' : 'solid'} onClick={onPick} disabled={!picked && !canPick} aria-pressed={picked} className="mt-[2vh] w-full shrink-0">
+            <Pill tone={picked ? 'on' : views ? 'line' : 'solid'} onClick={onPick} disabled={!picked && !canPick} aria-pressed={picked} className="mt-2 w-full shrink-0">
               <Mark check={picked} />
               {picked ? 'Added to compare' : canPick ? 'Add to compare' : 'Three already picked'}
             </Pill>
           )}
         </div>
       </div>
+      {seen && (
+        <div className="absolute inset-0 z-50" onClick={(e) => e.stopPropagation()}>
+          <HomeView tower={TOWER} floor={{ n: seen }} unit={unit} onClose={() => setSeen(null)} />
+        </div>
+      )}
     </div>
   )
 }

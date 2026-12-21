@@ -10,6 +10,13 @@ if (!fresh && import.meta.env.DEV) console.warn('src/data/routes.json was made f
 // Every place with its brochure travel time and, when available, its road route from the reserve.
 export const PLACES = LOCATION.rings.flatMap((r) => r.places.map((p) => ({ ...p, mins: r.mins, route: fresh ? (ROUTES.routes[p.name] ?? null) : null })))
 
+// The roads and the metro line the Connectivity view lights, with their paths (scripts/routes.mjs), and
+// which place stands for each.
+export const CORRIDORS = (LOCATION.corridors ?? []).map((c) => ({ ...c, path: fresh ? (ROUTES.corridors?.[c.name]?.path ?? null) : null }))
+// those a stop lights: every one, at every stop, all the while the map is seen (the team, Dec 2026:
+// the roads and the metro stay lit in their colours, not only in Connectivity)
+export const litCorridors = () => CORRIDORS.map((c, i) => i)
+
 // The kinds of place, in the order the page offers them, with their labels there.
 export const KINDS = [
   ['school', 'Schools'],
@@ -109,7 +116,9 @@ export function kindView(type) {
     [0, 0],
   )
   const dir = Math.hypot(x, y) > 0.35 * ps.length ? ((Math.atan2(x, y) * 180) / Math.PI + 360) % 360 : H - 14
-  return { bounds: bounds([SITE.at, ...ps.flatMap((p) => p.route?.path ?? [p.at])]), pitch: DOWN - 5, bearing: dir, lift: 0, orbit: 0 }
+  // (Connectivity takes in its roads and metro line too, as far as 3.5 km out: they run on beyond it)
+  const lines = type === 'road' ? CORRIDORS.flatMap((c) => c.path ?? []).filter((at) => distance(SITE.at, at) < 3500) : []
+  return { bounds: bounds([SITE.at, ...ps.flatMap((p) => p.route?.path ?? [p.at]), ...lines]), pitch: DOWN - 5, bearing: dir, lift: 0, orbit: 0 }
 }
 
 export const neighbourhoodBounds = () => bounds([SITE.at, ...PLACES.map((p) => p.at)])

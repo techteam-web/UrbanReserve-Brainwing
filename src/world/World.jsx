@@ -4,7 +4,7 @@ import { afterTransition, holdIntro } from '../app/gate'
 import { SITE } from '../data/content'
 import { createStage } from './stage'
 import { loadMapSurely } from './map/model'
-import { createRoutes } from './map/routes'
+import { createCorridors, createRoutes } from './map/routes'
 import { groundZ, heights } from './map/ground'
 import { createReserve } from './scene'
 import { createClouds } from './clouds'
@@ -13,7 +13,7 @@ import { isTV, QUALITY } from './quality'
 import { createDirector, heightScale } from './camera'
 import { SUN } from './light'
 import { toLocal } from './geo'
-import { HOTSPOTS, PLACES, VIEWS, enu, isHood, kindOf, kindView, litPlaces, placeIndex, placeLocal, placeView } from './stops'
+import { CORRIDORS, HOTSPOTS, PLACES, VIEWS, enu, isHood, kindOf, kindView, litCorridors, litPlaces, placeIndex, placeLocal, placeView } from './stops'
 import { SOLIDS, TOWER_H } from './site'
 import { Anchor, Badge, Hotspot, MapLabel, Pin, RouteLabel, Traveller } from './Markers'
 
@@ -45,9 +45,10 @@ const ENTRANCE = { height: 5000, inside: 0.8, pitch: 45, turn: 90, duration: 7, 
  * the descent through the clouds starts, 'ready' once the camera is through them (the page's own
  * entrance can play), or 'failed' if WebGL is unavailable.
  */
-// on the map, roughly (px): a place's pill (its width, height and stem; how far a lift raises it,
-// the gap kept round it) and the reserve's card (its size, and the beam it stands on)
-const PILL = { w: 104, h: 36, stem: 42, step: 40, gap: 4 }
+// on the map, roughly (px): a place's pill (its width, unless measured; its height; from its pin's tip
+// to its foot, stem and pin, in rem, as the page's type scales with the screen; how far a lift raises
+// it, the gap kept round it) and the reserve's card (its size, and the beam it stands on)
+const PILL = { w: 150, h: 46, stem: 7.1, step: 52, gap: 6 }
 const CARD = { w: 224, h: 72, beam: 56 }
 
 export default function World({ stop, inset, night = false, hotspots = true, onStop, onState, onProgress }) {
@@ -216,7 +217,9 @@ export default function World({ stop, inset, night = false, hotspots = true, onS
           el.style.visibility = sx < -0.2 || sx > 1.2 || sy < -0.2 || sy > 1.2 ? 'hidden' : 'visible'
           el.style.transform = `translate3d(${(sx * W).toFixed(1)}px, ${(sy * H).toFixed(1)}px, 0)`
           if (alpha !== undefined) el.style.opacity = alpha.toFixed(3)
-          if (id.startsWith('place-') && el.style.visibility === 'visible') places.push({ el, px: sx * W, py: sy * H, lit: Boolean(el.querySelector('[data-lit="true"]')) })
+          // (only the places on show take room: the hidden ones' pins are on the page too, and held room
+          // for nothing, pushing those shown up and away)
+          if (id.startsWith('place-') && el.style.visibility === 'visible' && el.dataset.shown === 'true') places.push({ el, px: sx * W, py: sy * H, lit: Boolean(el.querySelector('[data-lit="true"]')) })
           // (a name more than 7 km off is left out: along the horizon they only crowd each other)
           if (id.startsWith('label-') && el.style.visibility === 'visible') {
             if (Math.hypot(x - pose.eye.x, y - pose.eye.y) > 7000) el.style.visibility = 'hidden'
@@ -225,12 +228,16 @@ export default function World({ stop, inset, night = false, hotspots = true, onS
         }
         // the lit places first, then the rest nearest first (PLACES runs from 5 min to 15)
         places.sort((a, b) => b.lit - a.lit)
+        const stem = PILL.stem * (parseFloat(getComputedStyle(document.documentElement).fontSize) || 16)
         for (const { el, px, py, lit } of places) {
-          const box = (lift) => ({ l: px - PILL.w / 2, r: px + PILL.w / 2, t: py - PILL.stem - lift - PILL.h, b: py - PILL.stem - lift })
+          // (each pill as wide as it is, its name and all: measured once)
+          const w = Number((el.dataset.pw ||= el.querySelector('button > span')?.offsetWidth || PILL.w))
+          const box = (lift) => ({ l: px - w / 2, r: px + w / 2, t: py - stem - lift - PILL.h, b: py - stem - lift })
           const clear = (lift) => !taken.some((o) => box(lift).l < o.r + PILL.gap && box(lift).r > o.l - PILL.gap && box(lift).t < o.b + PILL.gap && box(lift).b > o.t - PILL.gap)
-          // a single short lift at most (a pill far from its place reads as another's); a pill
-          // that still has no room keeps only its stem and dot, unless it is one of those lit
-          const lift = [0, PILL.step].find(clear)
+          // a single short lift at most (a pill far from its place reads as another's), or for one of
+          // those lit, up to six, on a longer stem (a stop's places can crowd round the reserve, as
+          // Connectivity's do); a pill that still has no room keeps only its stem and dot, unless lit
+          const lift = (lit ? [0, 1, 2, 3, 4, 5, 6] : [0, 1]).map((k) => k * PILL.step).find(clear)
           const shown = lift !== undefined || lit
           if (shown) taken.push(box(lift ?? 0))
           const key = shown ? String(lift ?? 0) : 'dot'
@@ -273,7 +280,10 @@ export default function World({ stop, inset, night = false, hotspots = true, onS
       // the water moves and the drives' lines take the zoom's widths.
       let model = null
       let routes = null
-      const routeState = { all: 0, lit: [], reveal: 0 }
+      // the roads and metro line Connectivity lights (their own layer: see map/routes.js)
+      let corridors = null
+      let lastFrame = null
+      const routeState = { all: 0, lit: [], reveal: 0, corridors: [] }
       // (the nearest trees leafy, as Rustomjee's map's: fewer of them on phones and tablets, fewer
       // still on a TV. Each is a model of about a thousand triangles: at 1.1 km there were 6,800 of
       // them, 6.6 million triangles a frame, half the map's, Dec 2026; past them the map's own crowns)
@@ -294,6 +304,9 @@ export default function World({ stop, inset, night = false, hotspots = true, onS
         if (gone) return
         routes = createRoutes(PLACES)
         reserve.add(routes.group)
+        corridors = createCorridors(CORRIDORS)
+        reserve.add(corridors.group)
+        corridors.setLit(routeState.corridors)
         routes.setAll(routeState.all)
         routes.setActive(routeState.lit)
         routes.setReveal(routeState.reveal)
@@ -306,6 +319,9 @@ export default function World({ stop, inset, night = false, hotspots = true, onS
         render(gl, v) {
           model?.update(v.eye, (performance.now() - start) / 1000)
           routes?.update(map.getZoom(), map.getContainer().clientWidth, map.getContainer().clientHeight)
+          const now = (performance.now() - start) / 1000
+          corridors?.update(map.getZoom(), map.getContainer().clientWidth, map.getContainer().clientHeight, now, Math.min(0.1, now - (lastFrame ?? now)))
+          lastFrame = now
         },
       })
       map.addLayer(reserve.layer)
@@ -436,6 +452,8 @@ export default function World({ stop, inset, night = false, hotspots = true, onS
         reserve.setBeacon(hood)
         reserve.setLandmarks(lit)
         showRoutes(hood, lit)
+        routeState.corridors = litCorridors(id)
+        corridors?.setLit(routeState.corridors)
         // (the entrance settles the decks itself, once the camera is through them)
         if (clouds && !entrance) {
           gsap.to(clouds.params.a, { cover: covers(hood, isHigh(id)).a, duration: 3, overwrite: true })

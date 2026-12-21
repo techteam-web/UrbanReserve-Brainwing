@@ -5,6 +5,10 @@ const ICON_PATHS = {
   mall: 'M5 8h14l-1 12H6L5 8zm4 0V6a3 3 0 016 0v2',
   club: 'M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.6 6.6 19.5l1.2-6-4.5-4.2 6.1-.7z',
   road: 'M8 21L11 3M16 21L13 3M12 7v2M12 13v2',
+  // a train from the front, on its rails (the railway station)
+  rail: 'M8 3h8a3 3 0 013 3v8a3 3 0 01-3 3H8a3 3 0 01-3-3V6a3 3 0 013-3zM5 10h14M9 13.5h.01M15 13.5h.01M8 17l-2 4M16 17l2 4',
+  // a train on its raised track (the metro)
+  metro: 'M3 20h18M8 3h8a3 3 0 013 3v7H5V6a3 3 0 013-3zM5 9h14M9 11h.01M15 11h.01M7 13v7M17 13v7',
   // a plane from above, nose up
   airport: 'M12 3c.9 0 1.5.8 1.5 1.8V9.5l7 4.2v1.8l-7-2.2v4.4l2.2 1.6v1.5L12 20l-3.7.8v-1.5l2.2-1.6v-4.4l-7 2.2v-1.8l7-4.2V4.8C10.5 3.8 11.1 3 12 3z',
   plan: 'M4 4h16v16H4zM4 11h7V4M11 11v4M15 20v-6h5M15 11h5',

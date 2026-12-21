@@ -219,7 +219,7 @@ function PlaceCard({ stop, onClose }) {
       <div className="flex items-start justify-between gap-3">
         <div data-swap className="flex items-center gap-3">
           <span className="grid size-10 shrink-0 place-items-center rounded-full bg-sand text-white [@media(max-height:32rem)]:size-7">
-            <Icon name={p.type} className="size-4.5" />
+            <Icon name={p.icon ?? p.type} className="size-4.5" />
           </span>
           <p className="eyebrow text-gold-lit">{TYPE[p.type]}</p>
         </div>
