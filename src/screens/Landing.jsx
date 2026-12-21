@@ -8,8 +8,6 @@ import Botanical from '../art/Botanical'
 
 // how the picture is framed: .home-frame's object-position, and the img's scale-[1.04]
 const FRAME = { x: 0.72, y: 0.4, zoom: 1.04 }
-// when the name settles (s into the entrance, once its words are up) and how long it takes to get there
-const SETTLE = { at: 1.9, duration: 1.6 }
 // smaller than this, and the name stays in the middle (a phone held upright, where the towers and the
 // trees fill the screen and no sky is left big enough for it)
 const SMALLEST = 0.4
@@ -67,9 +65,9 @@ function settleAt(screen, pane, lockup) {
 
 /**
  * Home: the towers rising over the forest, the intro film's last shot, filling the screen behind the
- * name, and the dock below for the way around. The mark, the name and the line come up together in the
- * middle of the screen (where the film's logo lands), then glide away to the left, over the trees,
- * still set one above another on their middle, as Residences' shade from the left comes up behind them.
+ * name, and the dock below for the way around. The mark, the name and the line come up together where
+ * they rest, over the trees on the left (where the film's logo lands), set one above another on their
+ * middle, as Residences' shade from the left comes up behind them.
  */
 export default function Landing() {
   const root = useRef(null)
@@ -79,42 +77,36 @@ export default function Landing() {
   const line = useRef(null)
   const shade = useRef(null)
 
-  // where it settles, worked out when it sets off (and again after a resize), and whether it has
-  const state = useRef({ spot: null, settled: false })
   const where = () => settleAt(root.current, pane.current, lockup.current)
 
+  // It draws in where it rests, over the trees on the left, never across the towers (the team, Dec
+  // 2026: it used to come up in the middle, over them, then glide aside): so it is set there before
+  // anything shows, and the intro film's logo, which comes to rest on Home's mark wherever it is,
+  // lands there too. The shade comes up behind it as it draws in.
   useIntro(root, (tl) => {
-    const get = () => (state.current.spot ??= where())
-    const go = { duration: SETTLE.duration, ease: 'power3.inOut' }
-    gsap.set(lockup.current, { transformOrigin: '0 0' })
-    gsap.set(line.current, { transformOrigin: '50% 0' })
-    tl.to(lockup.current, { ...go, x: () => get().lockup.x, y: () => get().lockup.y, scale: () => get().lockup.scale, onComplete: () => (state.current.settled = true) }, SETTLE.at)
-    tl.to(line.current, { ...go, scale: () => get().line.scale }, SETTLE.at)
-    tl.to(pool.current, { ...go, scaleX: () => get().pool.scaleX, opacity: () => get().pool.opacity }, SETTLE.at)
-    tl.to(shade.current, { ...go, autoAlpha: () => get().shade.autoAlpha }, SETTLE.at)
+    tl.to(shade.current, { autoAlpha: () => where().shade.autoAlpha, duration: 1.4, ease: 'sine.inOut' }, 0.2)
   })
 
-  // with less motion asked for it is simply there; and wherever it has settled, it keeps to its sky as
-  // the screen changes size or turns
+  // and it keeps to its place as the screen changes size or turns, or the display face comes in (the
+  // name's size, and so its place, waits on it)
   useGSAP(
     () => {
-      const place = () => {
+      const place = (withShade) => {
         const to = where()
         gsap.set(lockup.current, { transformOrigin: '0 0', ...to.lockup })
         gsap.set(line.current, { transformOrigin: '50% 0', ...to.line })
         gsap.set(pool.current, to.pool)
-        gsap.set(shade.current, to.shade)
+        if (withShade) gsap.set(shade.current, to.shade)
       }
-      if (reduced()) {
-        place()
-        state.current.settled = true
-      }
-      const onResize = () => {
-        state.current.spot = null
-        if (state.current.settled) place()
-      }
+      place(reduced())
+      let live = true
+      document.fonts?.ready.then(() => live && place(false))
+      const onResize = () => place(true)
       window.addEventListener('resize', onResize)
-      return () => window.removeEventListener('resize', onResize)
+      return () => {
+        live = false
+        window.removeEventListener('resize', onResize)
+      }
     },
     { scope: root },
   )

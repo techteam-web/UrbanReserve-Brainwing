@@ -8,7 +8,6 @@ import { finder, keepPicked } from '../data/finder'
 import { SCENES } from '../data/scenes'
 import { Segmented } from '../components/ui'
 import KeyPlan from '../components/KeyPlan'
-import ViewRadar from '../components/ViewRadar'
 import { CloseButton, Pill } from '../components/Pill'
 import PlanSheet from './PlanSheet'
 
@@ -338,7 +337,6 @@ export function CompareViews({ homes }) {
                   </p>
                 </figcaption>
 
-                <ViewRadar unit={h.unit} className="pointer-events-none absolute right-[clamp(0.6rem,1.2vw,1rem)] top-[clamp(0.6rem,1.2vh,1rem)] size-[clamp(3.4rem,9vh,5.5rem)] drop-shadow-[0_10px_22px_rgb(0_0_0/0.45)]" />
               </figure>
             ))}
           </div>

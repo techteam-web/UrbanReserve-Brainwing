@@ -1,16 +1,21 @@
+import { useId } from 'react'
 import { Icon } from '../components/ui'
 import { Mark } from '../art/Brand'
 
 // Positioned every frame by World; the anchor point is the element's top-left corner.
 export function Anchor({ id, register, show, children }) {
   return (
-    <div ref={(el) => register(id, el)} className="invisible absolute left-0 top-0 will-change-transform">
-      <div className={`transition-opacity duration-700 ${show ? 'opacity-[calc(1_-_var(--fog,0))]' : 'pointer-events-none opacity-0'}`}>{children}</div>
+    <div ref={(el) => register(id, el)} data-shown={show} className="invisible absolute left-0 top-0 will-change-transform">
+      {/* hidden, it is out of reach as well as out of sight: a pin's own pointer-events-auto took clicks
+          through the fade, so the places hidden in the overview answered a hover and a click (the team,
+          Dec 2026). Visibility goes last, as the fade ends, and first as it comes back. */}
+      <div className={`transition-[opacity,visibility] duration-700 ${show ? 'opacity-[calc(1_-_var(--fog,0))]' : 'invisible pointer-events-none opacity-0'}`}>{children}</div>
     </div>
   )
 }
 
 export function Pin({ place, active, dim, onClick }) {
+  const body = useId()
   return (
     <button
       onClick={onClick}
@@ -20,16 +25,17 @@ export function Pin({ place, active, dim, onClick }) {
     >
       {/* with no room for it (World marks the anchor data-compact), the pill gives way to the dot */}
       <span
-        className={`flex items-center gap-2.5 rounded-full border py-1 pl-1 pr-3.5 shadow-[0_10px_30px_-10px_rgb(0_0_0/0.6)] backdrop-blur-md transition-[opacity,scale,border-color,background-color] duration-500 in-data-compact:pointer-events-none in-data-compact:scale-75 in-data-compact:opacity-0 ${
-          active ? 'border-gold bg-forest-950/85' : 'border-ivory/15 bg-forest-950/60 group-hover:border-gold/60'
+        className={`flex items-center gap-3 rounded-full border py-1.5 pl-1.5 pr-5 shadow-[0_14px_34px_-10px_rgb(0_0_0/0.65)] backdrop-blur-md transition-[opacity,scale,border-color,background-color] duration-500 in-data-compact:pointer-events-none in-data-compact:scale-75 in-data-compact:opacity-0 ${
+          active ? 'border-gold bg-forest-950/90' : 'border-ivory/15 bg-forest-950/75 group-hover:border-gold/60'
         }`}
       >
-        <span className={`grid size-7 shrink-0 place-items-center rounded-full transition-colors duration-500 ${active ? 'bg-gold text-forest-950' : 'bg-sand text-white'}`}>
-          <Icon name={place.type} className="size-3.5" />
+        {/* (larger and plainer than it was, to read from across the room: the team, Dec 2026) */}
+        <span className={`grid size-9 shrink-0 place-items-center rounded-full transition-colors duration-500 ${active ? 'bg-gold text-forest-950' : 'bg-sand text-white'}`}>
+          <Icon name={place.icon ?? place.type} className="size-[1.15rem]" />
         </span>
-        <span className="whitespace-nowrap font-display text-[0.95rem] italic leading-none text-gold-lit">{place.mins} min</span>
+        <span className="whitespace-nowrap font-display text-[1.2rem] italic leading-none text-gold-lit">{place.mins} min</span>
         <span
-          className={`label grid whitespace-nowrap text-[0.58rem] text-ivory/85 transition-[grid-template-columns,opacity] duration-500 ${
+          className={`label grid whitespace-nowrap text-[0.74rem] tracking-[0.16em] text-ivory transition-[grid-template-columns,opacity] duration-500 ${
             active ? 'grid-cols-[1fr] opacity-100' : 'grid-cols-[0fr] opacity-0 group-hover:grid-cols-[1fr] group-hover:opacity-100'
           }`}
         >
@@ -38,7 +44,23 @@ export function Pin({ place, active, dim, onClick }) {
       </span>
       {/* World lengthens the stem (--lift) when another place's pill is in the way */}
       <span className="w-px bg-linear-to-b from-gold/80 to-gold/0 transition-[height] duration-700" style={{ height: `calc(${active ? '4rem' : '2.25rem'} + var(--lift, 0px))` }} />
-      <span className="size-1.5 rounded-full bg-gold shadow-[0_0_10px_3px_rgb(230_201_131/0.7)]" />
+      {/* the foot: a teardrop marker over the place, its tip on it, floating gently as a balloon
+          rides, over its soft shadow on the ground (larger, and lit, for the place picked) */}
+      <span className="relative flex flex-col items-center">
+        <svg viewBox="0 0 32 42" aria-hidden="true" className={`pin-float relative z-10 overflow-visible drop-shadow-[0_6px_10px_rgb(0_0_0/0.45)] transition-[width,height] duration-500 ${active ? 'h-[3.1rem] w-[2.36rem]' : 'h-[2.5rem] w-[1.9rem]'}`}>
+          <defs>
+            <linearGradient id={body} x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stopColor="#f8b27f" />
+              <stop offset="0.55" stopColor="#ec6626" />
+              <stop offset="1" stopColor="#b9481a" />
+            </linearGradient>
+          </defs>
+          {active && <circle cx="16" cy="15.5" r="15" fill="none" stroke="#fff" strokeOpacity="0.35" strokeWidth="5" />}
+          <path d="M16 41C16 41 3 26.4 3 15.5a13 13 0 0 1 26 0C29 26.4 16 41 16 41Z" fill={`url(#${body})`} stroke="#fff" strokeWidth="1.8" strokeLinejoin="round" />
+          <circle cx="16" cy="15.5" r="5.2" fill="#10261f" stroke="#fff" strokeOpacity="0.9" strokeWidth="1.2" />
+        </svg>
+        <span aria-hidden="true" className={`pin-shadow top-full ${active ? 'h-2.5 w-9' : 'h-2 w-7'}`} />
+      </span>
     </button>
   )
 }

@@ -84,7 +84,8 @@ export const OVERVIEW = {
     name: 'Ar. Kaushik Patel',
     role: 'Principal Architect · KPA, Mumbai',
     image: img('team-kaushik-patel'),
-    aspect: 1135 / 1600,
+    // (square, as the landscape architect's is: the team, Dec 2026)
+    aspect: 1,
     message: [
       'Urban Reserve is designed around a simple idea: a calm home with the city within reach. Mira Road East is at a changing point, and the project is meant to mark it.',
       'Two staggered towers avoid a single block and read as a pair, which creates a new skyline point for the neighbourhood. Close to the ground, we have tried to create a sense of green, so residents come home from the greens and not from the street.',
@@ -96,7 +97,7 @@ export const OVERVIEW = {
   landscapeArchitect: {
     eyebrow: 'Message from our landscape architect',
     name: 'Ar. Hrishikesh Phadke',
-    role: 'Landscape Architect',
+    role: 'Landscape Architect · Newarch Landscapes LLP',
     image: img('team-hrishikesh-phadke'),
     aspect: 1596 / 1600,
     message: [
@@ -104,27 +105,26 @@ export const OVERVIEW = {
       'It is about understanding the relationship between nature, architecture and people, while creating sustainable environments that enhance the way people experience and interact with spaces over time.',
     ],
   },
-  // the strategic partners, together on one page (the team lead, 18 Dec 2026): each with his portrait,
-  // his role and his thoughts (theirs as sent, the spelling put right)
-  partners: {
-    title: 'Strategic Partners',
-    people: [
-      {
-        name: 'Ajitesh Vishwakarma',
-        role: 'Product Strategy, Planning & Marketing',
-        image: img('team-ajitesh-vishwakarma'),
-        aspect: 1066 / 1600,
-        thought: 'Through these 9 years of working, I’ve learned how essential it is to clearly understand the importance of consistent company growth, deploying strategies to ensure a smooth process.',
-      },
-      {
-        name: 'Jitendra Vishwakarma',
-        role: 'Sales Strategy & Planning',
-        image: img('team-jitendra-vishwakarma'),
-        aspect: 1167 / 1600,
-        thought: 'With 17 years of experience behind his expertise in turnkey interior design projects, his insight is simple: “Believe that a quality product can sell itself, and map out a strategy at KHPL to enhance the sales process.”',
-      },
-    ],
-  },
+  // the strategic partners, a page each, laid out as the architects' are, the portraits square (the
+  // team, Dec 2026; they were on one page together before): their thoughts as sent, the spelling put right
+  partners: [
+    {
+      eyebrow: 'Strategic partner',
+      name: 'Ajitesh Vishwakarma',
+      role: 'Product Strategy, Planning & Marketing · KHPL',
+      image: img('team-ajitesh-vishwakarma'),
+      aspect: 1,
+      message: ['Through these 9 years of working, I’ve learned how essential it is to clearly understand the importance of consistent company growth, deploying strategies to ensure a smooth process.'],
+    },
+    {
+      eyebrow: 'Strategic partner',
+      name: 'Jitendra Vishwakarma',
+      role: 'Sales Strategy & Planning · KHPL',
+      image: img('team-jitendra-vishwakarma'),
+      aspect: 1,
+      message: ['With 17 years of experience behind his expertise in turnkey interior design projects, his insight is simple: “Believe that a quality product can sell itself, and map out a strategy at KHPL to enhance the sales process.”'],
+    },
+  ],
   // Then his vision: a heading, his line, and two short paragraphs drawn from his message, over the
   // two towers he describes (the landscape elevation, across the whole screen, as the client asked,
   // Dec 2026; the day one until a dusk one comes in landscape too)
@@ -162,14 +162,11 @@ export const OVERVIEW = {
     image: img('r-pavilion'),
   },
   building: {
-    title: 'Building View',
-    // `edges`: the render's own colours down its left and right edges (sampled at EDGE_STOPS % of its
-    // height, sky to street), for the panel either side of the tower to carry them out; or `surround:
-    // 'blur'`, where the render has trees or ground right to its edges, to stand on a blurred copy of itself
+    title: ['Building', 'View'],
     views: [
-      // the project's own renders (sent 26 Nov 2026, without watermark)
-      { id: 'day', label: 'Day', image: img('tower-day'), surround: 'blur' },
-      { id: 'evening', label: 'Evening', image: img('tower-evening'), surround: 'blur' },
+      // the project's own renders, landscape (sent 21 Dec 2026): across the whole screen
+      { id: 'day', label: 'Day', image: img('tower-day') },
+      { id: 'evening', label: 'Evening', image: img('tower-evening') },
     ],
   },
   lobby: {
@@ -475,18 +472,36 @@ export const LOCATION = {
   heading: 'Never far from home',
   body: 'Surrounded by everyday conveniences, with easy access to schools, hospitals, malls, dining and entertainment, and seamless connectivity to the city through the Western Express Highway.',
   map: img('location-map'),
+  // (the client's list, 21 Dec 2026: J.P. Mall out, being a competitor's; the hospitals, malls, club,
+  // roads, station and metro below added. Their pins are OpenStreetMap's, checked against listings;
+  // the minutes of those added are estimates from the drive, for the client to confirm.)
   rings: [
-    // LR Tiwari Educational Campus
-    { mins: 5, places: [{ name: 'Rahul International School', type: 'school', at: gmaps('19.2989303, 72.8778045') }] },
+    {
+      mins: 5,
+      places: [
+        // LR Tiwari Educational Campus
+        { name: 'Rahul International School', type: 'school', at: gmaps('19.2989303, 72.8778045') },
+        // Line 9's Sai Baba Nagar station, on Mira Bhayandar Road by the reserve (the team's pin, 21 Dec 2026)
+        { name: 'Sai Baba Metro', type: 'road', icon: 'metro', at: gmaps('19.28466420001099, 72.87074632068556') },
+        // where the reserve meets it, at Penkar Pada
+        { name: 'Mira Bhayandar Road', type: 'road', at: gmaps('19.28414, 72.87149') },
+      ],
+    },
     {
       mins: 10,
       places: [
         // the brochure's "Lifunga Hospital": no such hospital; Thunga Hospital, Mira Bhayander Link Road, is the likely one
         { name: 'Thunga Hospital', type: 'hospital', at: gmaps('19.2923134, 72.8623979') },
+        // Srishti Complex, Bhaktivedanta Swami Marg
+        { name: 'Bhaktivedanta Hospital', type: 'hospital', at: gmaps('19.27001, 72.87053') },
         // behind GCC Hotel & Club
         { name: 'GCC International School', type: 'school', at: gmaps('19.2835854, 72.8786167') },
-        // the mall inside JP North, Vinay Nagar Road (Google has no separate pin for the mall)
-        { name: 'J.P. Mall', type: 'mall', at: gmaps('19.2823669, 72.8872654') },
+        // Thakur Shopping Mall & Multiplex, on the highway by Dahisar Check Naka
+        { name: 'Thakur Mall', type: 'mall', at: gmaps('19.26325, 72.87438') },
+        // Kanakia Road, opposite Rahul International School
+        { name: 'Seven Eleven Club', type: 'club', at: gmaps('19.29990, 72.87757') },
+        // the Western line's station, its east side
+        { name: 'Mira Road Station', type: 'road', icon: 'rail', at: gmaps('19.28170, 72.85607') },
       ],
     },
     {
@@ -502,48 +517,71 @@ export const LOCATION = {
         { name: 'Wockhardt Hospital', type: 'hospital', at: gmaps('19.2842599, 72.8621903') },
       ],
     },
+    // down the Western Express Highway, in Borivali East
+    { mins: 25, places: [{ name: 'Oberoi Sky City Mall', type: 'mall', at: gmaps('19.22386, 72.86359') }] },
     // Mumbai's airport, Terminal 2 (the client, Dec 2026), down the Western Express Highway: 21 km off,
     // past the 25 km square, on the map's outer ring. The minutes are an estimate of the usual drive,
     // for the client to confirm.
     { mins: 45, places: [{ name: 'Mumbai Airport (T2)', type: 'airport', at: gmaps('19.0989, 72.8742') }] },
   ],
+  // The roads and the metro line the Connectivity view lights, each in a colour of its own with a pulse
+  // running along it, as Rivali's map does its roads: drawn along the roads themselves (the routes
+  // script follows each through `via`, [lng, lat]s), and tied to the place that stands for it.
+  corridors: [
+    {
+      name: 'Western Express Highway',
+      place: 'Western Express Highway',
+      color: '#f6b73c',
+      // from Dahisar, past Dahisar Check Naka and Kashimira, to Fountain Hotel
+      via: ['19.25346, 72.86871', '19.25781, 72.87186', '19.27266, 72.88303', '19.28471, 72.90432'].map(gmaps),
+    },
+    {
+      name: 'Mira Bhayandar Road',
+      place: 'Mira Bhayandar Road',
+      color: '#41b7ff',
+      // from the highway at Kashigaon, past Silver Park and the reserve, to Golden Nest Circle
+      via: ['19.27214, 72.88263', '19.28201, 72.87395', '19.28414, 72.87149', '19.29192, 72.86191', '19.29561, 72.85810'].map(gmaps),
+    },
+    {
+      name: 'Metro Line 9',
+      place: 'Sai Baba Metro',
+      // (the line's own red)
+      color: '#ff4d5a',
+      // Dahisar East to Sai Baba Nagar, over the highway and Mira Bhayandar Road, by Miragaon and Kashigaon
+      via: ['19.25722, 72.86618', '19.25781, 72.87186', '19.27101, 72.88070', '19.27767, 72.88024', '19.28466420001099, 72.87074632068556'].map(gmaps),
+    },
+  ],
 }
 
-export const SPECS = [
+/*
+ * The Specifications section, now the builder's word kept (the team, Dec 2026; the brochure's four
+ * pages of specifications are gone): two of their earlier towers as promised, the renders, and then as
+ * delivered, photographed, side by side in the same order. Urban Nest's render is its brochure's
+ * (riffData.pdf), Urban Grandeur's its road-side day view; the photographs are the towers as built.
+ * Each picture is shown whole; `note` is a fact set over one of them.
+ */
+export const SPEC_PAGES = [
   {
-    title: 'At a Glance',
-    items: [
-      '2BHK & 3BHK-plus deck apartments',
-      'Exquisite architecture and design',
-      'Vehicle-free recreational space',
-      'Mesmerising city vistas',
-      '40,000 to 50,000 sq ft of amenities',
-      '40+ amenities',
-      'Four-level parking facility',
+    id: 'promised',
+    label: 'What we promised',
+    title: 'What we promised',
+    kind: 'Artist’s impression',
+    shots: [
+      { name: 'Urban Nest', image: img('spec-urban-nest-render') },
+      { name: 'Urban Grandeur', image: img('spec-urban-grandeur-render') },
     ],
   },
   {
-    title: 'Safe & Secure Environs',
-    items: ['Video door-phone with intercom', 'Power back-up for lifts & common areas', 'CCTV surveillance', '24×7 professional security'],
+    id: 'delivered',
+    label: 'What we delivered',
+    title: 'What we delivered',
+    kind: 'As built',
+    shots: [
+      { name: 'Urban Nest', image: img('spec-urban-nest-built') },
+      // (Nilesh, 18 Dec 2026)
+      { name: 'Urban Grandeur', image: img('spec-urban-grandeur-built'), note: ['OC received 1st April 2026', '18 months before the RERA date'] },
+    ],
   },
-  {
-    title: 'Eco-Friendly Systems',
-    items: ['Sewage treatment plant', 'Rainwater harvesting', 'Vermiculture pit', 'Solar P.V. panels', 'Organic waste management'],
-  },
-  { title: 'Automated Homes', items: ['Concealed conduit with PVC-insulated copper wiring'] },
-  { title: 'Exquisite Amenities', items: ['Six high-speed elevators per tower', 'EV charging stations'] },
-]
-
-export const SPEC_IMAGE = img('tower-dusk')
-
-// Specifications as four pages, the brochure's groups in its order, each with a picture: `groups`
-// are SPECS' titles; `fit` places the picture in its frame.
-const spec = (title) => SPECS.find((g) => g.title === title)
-export const SPEC_PAGES = [
-  { id: 'glance', label: 'At a Glance', image: img('building-day'), fit: 'object-[66%_50%]', groups: [spec('At a Glance')] },
-  { id: 'safe', label: 'Safe & Secure', image: img('lobby'), fit: 'object-[50%_45%]', groups: [spec('Safe & Secure Environs')] },
-  { id: 'eco', label: 'Eco-Friendly', image: img('landscape'), fit: 'object-[50%_60%]', groups: [spec('Eco-Friendly Systems')] },
-  { id: 'homes', label: 'Homes & Amenities', image: img('r-atrium'), fit: 'object-[45%_50%]', groups: [spec('Automated Homes'), spec('Exquisite Amenities')] },
 ]
 
 /*

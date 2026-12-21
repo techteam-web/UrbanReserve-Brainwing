@@ -6,7 +6,6 @@ import { OVERVIEW } from '../data/content'
 import { Mark } from '../art/Brand'
 import Botanical from '../art/Botanical'
 import SunBirds from '../art/SunBirds'
-import Terrain from '../art/Terrain'
 
 function Breaker() {
   const b = OVERVIEW.breaker
@@ -49,11 +48,14 @@ function Welcome() {
             ))}
           </p>
           <p data-in className="display mt-[1vh] text-[clamp(2rem,6vh,4.8rem)] font-normal">{w.name}</p>
-          <dl className="mt-[5vh] grid grid-cols-2 gap-x-[6vw] gap-y-[3vh] lg:w-max lg:grid-cols-3 lg:gap-x-[3.5vw] lg:gap-y-[3.5vh]">
+          {/* the figures in Jost Light, lining, large and thin (the serif's old-style figures dropped
+              and rose about the line); each over a fine rule, its label beneath, legible. A phone on
+              its side has them in one row */}
+          <dl className="mt-[5vh] grid grid-cols-2 gap-x-[6vw] gap-y-[3.2vh] lg:w-max lg:grid-cols-3 lg:gap-x-[3.5vw] lg:gap-y-[4vh] [@media(max-height:32rem)]:mt-[2.5vh] [@media(max-height:32rem)]:grid-cols-5 [@media(max-height:32rem)]:gap-x-[2.5vw]">
             {w.stats.map((s) => (
-              <div key={s.label} data-in>
-                <dt className="font-display text-[clamp(2rem,5vh,3.6rem)] leading-none text-gold-lit">{s.value}</dt>
-                <dd className="label mt-2 text-ivory/65">{s.label}</dd>
+              <div key={s.label} data-in className="min-w-[9.5rem] border-t border-ivory/25 pt-[1.6vh] [@media(max-height:32rem)]:min-w-0">
+                <dt className="font-sans text-[clamp(2.4rem,7vh,4.6rem)] leading-none font-light tracking-[-0.01em] text-gold-lit [font-variant-numeric:lining-nums_proportional-nums] [text-shadow:0_1px_18px_rgb(0_0_0/0.25)] [@media(max-height:32rem)]:text-[2rem]">{s.value}</dt>
+                <dd className="mt-[1.2vh] text-[clamp(0.72rem,1.55vh,0.92rem)] font-normal tracking-[0.2em] text-ivory/85 uppercase [@media(max-height:32rem)]:text-[0.62rem] [@media(max-height:32rem)]:tracking-[0.14em]">{s.label}</dd>
               </div>
             ))}
           </dl>
@@ -110,41 +112,9 @@ function Message({ m, flip = false }) {
 const Architect = () => <Message m={OVERVIEW.architect} />
 const LandscapeArchitect = () => <Message m={OVERVIEW.landscapeArchitect} flip />
 
-// The strategic partners, together: on the paper ground, the heading, and the two of them side by
-// side, each his portrait (black and white, as the architects'), his name, his role and his thoughts.
-// Upright, one above the other, the portrait beside the words.
-function Partners() {
-  const p = OVERVIEW.partners
-  return (
-    <div className="absolute inset-0 bg-paper text-forest-900">
-      <div aria-hidden="true" className="absolute inset-0 bg-[radial-gradient(ellipse_at_50%_10%,rgb(255_255_255/0.7),transparent_55%),radial-gradient(ellipse_at_50%_100%,var(--color-paper-deep),transparent_60%)]" />
-      <div className="safe pane relative grid h-full grid-cols-[minmax(0,1fr)] content-center-safe gap-[4vh] landscape:gap-[5vh] [@media(max-height:32rem)]:pb-[calc(var(--chrome-bot)+var(--watermark-h)+0.5rem)]">
-        <div className="text-center">
-          <h2 data-in className="display text-[clamp(1.6rem,min(5.5vh,7vw),4rem)] font-normal leading-[1.02] text-forest-800 [@media(max-height:32rem)]:text-[1.4rem]">
-            {p.title}
-          </h2>
-        </div>
-        <ul className="mx-auto grid w-full max-w-[80rem] grid-cols-[minmax(0,1fr)] gap-[3vh] landscape:grid-cols-2 landscape:gap-[4vw]">
-          {p.people.map((m) => (
-            <li key={m.name} data-in className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-[clamp(1rem,2.5vw,2.5rem)]">
-              <img
-                src={m.image}
-                alt={`${m.name}, ${m.role}`}
-                className="h-[min(19vh,46vw)] w-auto object-cover landscape:h-[min(40vh,19vw)] [@media(max-height:32rem)]:h-[46vh]"
-                style={{ aspectRatio: m.aspect }}
-              />
-              <div>
-                <p className="font-display text-[clamp(1.3rem,3.2vh,2.2rem)] italic leading-none text-forest-800">{m.name}</p>
-                <p className="label mt-[1vh] text-forest-900/55">{m.role}</p>
-                <p className="mt-[2vh] text-[clamp(0.8rem,1.65vh,1rem)] leading-[1.7] text-forest-900/80 [@media(max-height:32rem)]:mt-1.5 [@media(max-height:32rem)]:text-[0.74rem] [@media(max-height:32rem)]:leading-snug">{m.thought}</p>
-              </div>
-            </li>
-          ))}
-        </ul>
-      </div>
-    </div>
-  )
-}
+// the strategic partners, a page each, as the architects have (the photograph's side alternating on)
+const PartnerAjitesh = () => <Message m={OVERVIEW.partners[0]} />
+const PartnerJitendra = () => <Message m={OVERVIEW.partners[1]} flip />
 
 // The architect's vision over the towers he describes: the landscape elevation across the whole
 // screen, a shade from the left (from the foot on a portrait screen), and on it his heading, his line
@@ -242,10 +212,11 @@ function Forest() {
   )
 }
 
-// where down the render its edge colours were sampled (%), and the gradient they make
-const EDGE_STOPS = [3, 20, 40, 60, 75, 85, 95]
-const edgeGradient = (colors) => `linear-gradient(180deg, ${colors.map((c, i) => `${c} ${EDGE_STOPS[i]}%`).join(', ')})`
-
+// The towers by day or by evening across the whole screen, as the other full-screen pages are, the
+// two cross-fading when the time of day is changed at the foot. On a landscape screen the picture is
+// held to its left side, so the towers stand right of the middle and the title, on the left over a
+// soft shade, keeps clear of them; on a portrait one the towers are in the middle and the title sits
+// low over the trees, above the time of day.
 function Building() {
   const b = OVERVIEW.building
   const ref = useRef(null)
@@ -262,51 +233,38 @@ function Building() {
   )
 
   return (
-    // the render is the subject: 65% of the width beside the title on any landscape screen, below it
-    // on a portrait one
-    <div ref={ref} className="absolute inset-0 grid grid-rows-[auto_minmax(0,1fr)] bg-forest-900 text-ivory landscape:grid-cols-[minmax(0,35fr)_minmax(0,65fr)] landscape:grid-rows-1">
-      <div className="safe relative flex flex-col justify-center portrait:pb-[2vh] landscape:pr-[3vw]">
-        <Botanical kind="leaf" seed={3} depth={12} className="bottom-0 left-[3vw] hidden w-[9vw] text-gold/15 lg:block" />
-        <h2 data-in className="display mt-[2vh] text-[clamp(2.2rem,7vh,5.2rem)] font-normal">{b.title}</h2>
-      </div>
-      {/* The renders are tall, so the whole tower stands at full height in the middle of the panel,
-          nothing of it cropped, and the render's own sky and street run on out to the panel's edges:
-          each side is a gradient of the colours down that edge of the picture, which fades into it. */}
-      <div data-fade className="relative overflow-hidden">
+    <div ref={ref} className="absolute inset-0 bg-forest-950 text-ivory">
+      <div data-kb className="absolute inset-0 will-change-transform">
         {b.views.map((v) => (
-          <div key={v.id} data-view={v.id} className="invisible absolute inset-0">
-            {v.surround === 'blur' ? (
-              // an aerial is ground right to its edges: a soft, larger copy of it runs on to the panel's edges
-              <img src={v.image} alt="" aria-hidden="true" className="absolute inset-0 h-full w-full scale-110 object-cover blur-2xl brightness-75" />
-            ) : (
-              <>
-                <div className="absolute inset-y-0 left-0 w-1/2" style={{ background: edgeGradient(v.edges.left) }} />
-                <div className="absolute inset-y-0 right-0 w-1/2" style={{ background: edgeGradient(v.edges.right) }} />
-              </>
-            )}
-            <img
-              src={v.image}
-              alt={`Urban Reserve tower, ${v.label.toLowerCase()}`}
-              className="absolute inset-0 h-full w-full object-contain object-bottom [mask-image:linear-gradient(90deg,transparent,#000_10%,#000_90%,transparent)]"
-            />
-          </div>
+          <img key={v.id} data-view={v.id} src={v.image} alt={`The two towers of Urban Reserve, ${v.label.toLowerCase()}`} className="invisible absolute inset-0 h-full w-full object-cover object-[47%_60%] landscape:object-[20%_60%]" />
         ))}
-        <div className="absolute inset-x-0 bottom-0 h-[16vh] bg-linear-to-t from-forest-950/45 to-transparent" />
-        <Terrain side="right" seed={19} amp={65} className="absolute inset-y-0 left-0 hidden h-full w-[3vw] text-forest-900 landscape:block" />
-        {/* the time of day, at the foot of the render, above the slides' own controls */}
-        <div data-in className="absolute inset-x-0 bottom-[calc(var(--dock-band)+1rem)] flex justify-center">
-          <div role="group" aria-label="Time of day" className="flex gap-1 rounded-full border border-ivory/20 bg-forest-950/45 p-1 backdrop-blur-md">
-            {b.views.map((v) => (
-              <button
-                key={v.id}
-                onClick={() => setView(v.id)}
-                aria-pressed={view === v.id}
-                className={`label rounded-full px-5 py-2.5 transition-colors duration-500 ${view === v.id ? 'bg-gold text-forest-950' : 'text-ivory/80 hover:text-ivory'}`}
-              >
-                {v.label}
-              </button>
-            ))}
-          </div>
+      </div>
+      <div className="absolute inset-0 landscape:bg-linear-to-r landscape:from-forest-950/65 landscape:via-forest-950/15 landscape:via-35% landscape:to-transparent landscape:to-55%" />
+      <div className="absolute inset-x-0 bottom-0 h-[24vh] bg-linear-to-t from-forest-950/55 to-transparent portrait:h-[40vh] portrait:from-forest-950/75" />
+      <div className="safe pane relative grid h-full grid-cols-[minmax(0,1fr)] content-end-safe pb-[calc(var(--dock-band)+4.5rem)] landscape:pb-(--chrome-bot) landscape:[align-content:safe_center] lg:pl-[8vw]">
+        <h2 data-in className="display text-[clamp(2rem,min(7vh,9vw),5.2rem)] font-normal leading-[1.02] [text-shadow:0_2px_30px_rgb(0_0_0/0.35)]">
+          {b.title.map((t) => (
+            <span key={t} className="block">
+              {t}
+            </span>
+          ))}
+        </h2>
+      </div>
+      {/* the time of day, at the foot, above the dock. The pill itself fades in, not a box round it:
+          an ancestor part-way faded walls the blur off from the picture behind it, so the frosting
+          only snapped in once the fade had finished */}
+      <div className="absolute inset-x-0 bottom-[calc(var(--dock-band)+1rem)] flex justify-center">
+        <div data-in role="group" aria-label="Time of day" className="flex gap-1 rounded-full border border-ivory/20 bg-forest-950/45 p-1 backdrop-blur-md">
+          {b.views.map((v) => (
+            <button
+              key={v.id}
+              onClick={() => setView(v.id)}
+              aria-pressed={view === v.id}
+              className={`label rounded-full px-5 py-2.5 transition-colors duration-500 ${view === v.id ? 'bg-gold text-forest-950' : 'text-ivory/80 hover:text-ivory'}`}
+            >
+              {v.label}
+            </button>
+          ))}
         </div>
       </div>
     </div>
@@ -341,7 +299,8 @@ const SLIDES = [
   // the people behind it, one after the other: the architect, the landscape architect, the partners
   { id: 'architect', label: 'Architect', C: Architect },
   { id: 'landscape-architect', label: 'Landscape architect', C: LandscapeArchitect },
-  { id: 'partners', label: 'Strategic partners', C: Partners },
+  { id: 'partner-ajitesh', label: 'Ajitesh Vishwakarma', C: PartnerAjitesh },
+  { id: 'partner-jitendra', label: 'Jitendra Vishwakarma', C: PartnerJitendra },
   { id: 'vision', label: 'Vision', C: Vision },
   { id: 'landscape', label: 'Landscape', C: Landscape },
   { id: 'forest', label: 'Forest', C: Forest },
@@ -358,7 +317,7 @@ export default function Overview() {
   useIntro(root)
   useDeck(root, SLIDES.length, { drag: true })
 
-  // the welcome's picture drifts slowly in and out
+  // the full-screen pictures drift slowly in and out
   useGSAP(
     () => {
       if (!reduced()) gsap.to('[data-kb]', { scale: 1.08, duration: 18, ease: 'sine.inOut', yoyo: true, repeat: -1 })

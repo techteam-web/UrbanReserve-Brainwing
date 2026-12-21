@@ -448,18 +448,28 @@
   .floor-breathe { animation: none; fill-opacity: 0.2; }
 }
 
-/* The view from a home: the radar's point pings (its beam sweeps by GSAP, see ViewRadar) */
-@keyframes radar-ping {
-  0% { transform: scale(0.4); opacity: 0.9; }
-  80%, 100% { transform: scale(2.6); opacity: 0; }
+/* Location: the foot of each place's pin, a teardrop marker floating gently over its place, as a
+   balloon rides, and its soft shadow on the ground beneath, smaller as it rises */
+@keyframes pin-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-5px); }
 }
-.radar-ping {
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: radar-ping 2.4s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+@keyframes pin-shadow {
+  0%, 100% { transform: translate(-50%, -50%) scale(1); opacity: 0.55; }
+  50% { transform: translate(-50%, -50%) scale(0.72); opacity: 0.3; }
+}
+.pin-float { animation: pin-float 3.2s ease-in-out infinite; }
+.pin-shadow {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  border-radius: 999px;
+  background: radial-gradient(closest-side, rgb(0 0 0 / 0.7), rgb(0 0 0 / 0));
+  animation: pin-shadow 3.2s ease-in-out infinite;
 }
 @media (prefers-reduced-motion: reduce) {
-  .radar-ping { animation: none; opacity: 0; }
+  .pin-float, .pin-shadow { animation: none; }
+  .pin-shadow { transform: translate(-50%, -50%); opacity: 0.5; }
 }
 
 /* The unit finder's two-handled sliders (after Runwal Zenith's): two native range inputs over one drawn

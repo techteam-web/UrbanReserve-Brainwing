@@ -8,7 +8,6 @@ import { BUILDING } from '../data/residences'
 import { SCENES } from '../data/scenes'
 import { Icon, Segmented, Swap } from '../components/ui'
 import ZoomPan from '../components/ZoomPan'
-import ViewRadar from '../components/ViewRadar'
 import Botanical from '../art/Botanical'
 import ModeSwitch from './ModeSwitch'
 import FloorViewsCard from './FloorViewsCard'
@@ -318,15 +317,17 @@ function FlatPanel({ tower, floor, flat, mode, vs, onClose, onView, onMode, onCo
 /**
  * The view from a home, over the floor's plan rather than off to the Views section: the 360° view from
  * the nearest floor that has one, turned the way the home looks out and held there as a still picture,
- * as the comparison of views shows them. The × (or Esc) closes it, back to the plan as it was.
+ * as the comparison of views shows them. The × (or Esc) closes it, back to the plan as it was. The
+ * unit finder's plans open it too, for a home on a floor picked there (`unit`, a home of the finder's,
+ * joined flats and all, in place of a flat of the floor's).
  */
-function HomeView({ tower, floor, flat, onClose }) {
+export function HomeView({ tower, floor, flat, unit: home, onClose }) {
   const root = useRef(null)
   const closer = useRef(null)
-  const unit = unitOf(flat)
+  const unit = home ?? unitOf(flat)
   const view = viewFloor(tower.id, floor.n)
   // a still picture, framed as the comparison of views frames them: it can't be dragged or turned
-  const [facing] = useState(() => ({ ...facingOf(flat), ...VIEW_LOOK }))
+  const [facing] = useState(() => ({ ...facingOf(home ?? flat), ...VIEW_LOOK }))
   const close = useEffectEvent(() => onClose())
 
   useGSAP(
@@ -390,8 +391,7 @@ function HomeView({ tower, floor, flat, onClose }) {
         </svg>
       </button>
 
-      {/* what the view is on the left; on the right the radar, the way the home looks out across the
-          floor (as the Rustomjee app's views have one), and the home's own plan, small */}
+      {/* what the view is, on the left */}
       <div className="pointer-events-none absolute inset-x-(--gutter) bottom-[calc(var(--chrome-bot)+var(--watermark-h)+0.75rem)] flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div className="max-w-[30rem] [text-shadow:0_1px_14px_rgb(0_0_0/0.5)]">
           <p data-view-in className="label text-[max(0.6rem,9px)] text-gold-lit">
@@ -403,18 +403,6 @@ function HomeView({ tower, floor, flat, onClose }) {
           <p data-view-in className="mt-2 text-[clamp(0.78rem,1.6vh,0.95rem)] text-ivory/75">
             A drone photograph from {tower.label} at the height of the {floorName(view.id).toLowerCase()}, turned the way this home looks out.
           </p>
-        </div>
-        <div data-view-in className="flex shrink-0 items-end gap-[clamp(0.6rem,1.2vw,1rem)] self-end">
-          <figure className="flex flex-col items-center">
-            <ViewRadar unit={unit} className="size-[clamp(6.5rem,20vh,11rem)] drop-shadow-[0_18px_30px_rgb(0_0_0/0.45)]" />
-            <figcaption className="label mt-1.5 text-[max(0.52rem,8px)] tracking-[0.18em] text-ivory/70">Facing</figcaption>
-          </figure>
-          <figure className="w-[clamp(8rem,22vh,13rem)] overflow-hidden rounded-[0.9rem] bg-white/95 p-1.5 shadow-[0_18px_40px_-16px_rgb(0_0_0/0.7)] ring-1 ring-ivory/30">
-            <img src={unit.plan} alt={`${unit.label} floor plan`} draggable="false" className="aspect-[4/3] w-full object-contain" />
-            <figcaption className="label border-t border-forest-900/10 px-1 pt-1 text-center text-[max(0.52rem,8px)] tracking-[0.14em] text-forest-900">
-              {unit.label} · {unit.type}
-            </figcaption>
-          </figure>
         </div>
       </div>
     </div>
