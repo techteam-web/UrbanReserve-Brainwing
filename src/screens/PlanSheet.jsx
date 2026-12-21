@@ -38,10 +38,10 @@ function ViewSpots({ unit, onAsk }) {
 // Which floor the view is seen from: every floor of homes, the highest first, over the drawing
 function FloorAsk({ onPick, onClose }) {
   return (
-    <div role="dialog" aria-label="The floor to see the view from" className="absolute inset-0 z-10 grid place-items-center bg-forest-950/35 p-4 backdrop-blur-[2px]" onClick={onClose}>
+    <div role="dialog" aria-label="The floor to see the view from" className="absolute inset-0 z-20 grid place-items-center bg-forest-950/35 p-[clamp(0.5rem,2vh,1rem)] backdrop-blur-[2px]" onClick={onClose}>
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-[min(100%,26rem)] rounded-[1.2rem] bg-paper p-[clamp(1rem,2.4vh,1.5rem)] shadow-[0_40px_90px_-30px_rgb(0_0_0/0.7)] ring-1 ring-forest-900/10"
+        className="max-h-full w-[min(100%,26rem)] overflow-y-auto rounded-[1.2rem] bg-paper p-[clamp(0.8rem,2.4vh,1.5rem)] shadow-[0_40px_90px_-30px_rgb(0_0_0/0.7)] ring-1 ring-forest-900/10 [scrollbar-width:none] [@media(max-height:32rem)]:w-[min(100%,34rem)]"
       >
         <div className="flex items-start justify-between gap-3">
           <div>
@@ -50,7 +50,7 @@ function FloorAsk({ onPick, onClose }) {
           </div>
           <CloseButton onClick={onClose} label="Not now" />
         </div>
-        <div className="mt-[1.6vh] grid grid-cols-6 gap-1.5">
+        <div className="mt-[1.6vh] grid grid-cols-6 gap-1.5 [@media(max-height:32rem)]:mt-2 [@media(max-height:32rem)]:grid-cols-9">
           {FLOORS.map((n) => (
             <button
               key={n}
@@ -134,25 +134,16 @@ export default function PlanSheet({ unit, picked = false, canPick = true, onPick
         aria-modal="true"
         aria-labelledby={title}
         onClick={(e) => e.stopPropagation()}
-        className="absolute inset-x-(--gutter) bottom-[calc(var(--chrome-bot)+var(--watermark-h)+0.5rem)] top-(--chrome-top) grid grid-rows-[minmax(12rem,1fr)_auto] overflow-hidden rounded-[1.4rem] bg-paper shadow-[0_50px_120px_-40px_rgb(0_0_0/0.65)] lg:grid-cols-[minmax(0,1fr)_minmax(19rem,27%)] lg:grid-rows-1"
+        className="absolute inset-x-(--gutter) bottom-[calc(var(--chrome-bot)+var(--watermark-h)+0.5rem)] top-(--chrome-top) grid grid-rows-[minmax(12rem,1fr)_auto] overflow-hidden rounded-[1.4rem] bg-paper shadow-[0_50px_120px_-40px_rgb(0_0_0/0.65)] landscape:grid-cols-[minmax(0,1fr)_minmax(17rem,30%)] landscape:grid-rows-1 lg:grid-cols-[minmax(0,1fr)_minmax(19rem,27%)]"
       >
         <div className="relative bg-white">
           <ZoomPan key={unit.id} src={unit.plan} alt={`${unit.label}, ${configOf(unit).label}, floor plan`} aspect={unit.aspect} className="absolute inset-0">
             {views && <ViewSpots unit={unit} onAsk={() => setAsk(true)} />}
           </ZoomPan>
-          {views && ask && (
-            <FloorAsk
-              onPick={(n) => {
-                setAsk(false)
-                setSeen(n)
-              }}
-              onClose={() => setAsk(false)}
-            />
-          )}
         </div>
 
         {/* on a tall screen the details sit below the drawing, and scroll if they must */}
-        <div className="flex max-h-[48vh] min-h-0 flex-col overflow-y-auto border-forest-900/10 p-[clamp(1rem,2.4vh,1.75rem)] scrollbar-none max-lg:border-t lg:max-h-none lg:border-l">
+        <div className="flex max-h-[48vh] min-h-0 flex-col overflow-y-auto border-forest-900/10 p-[clamp(1rem,2.4vh,1.75rem)] scrollbar-none portrait:border-t landscape:max-h-none landscape:border-l">
           <div className="flex shrink-0 items-start justify-between gap-3">
             <div>
               <p className="label text-[max(0.56rem,8.5px)] tracking-[0.16em] text-ink/55">
@@ -198,6 +189,15 @@ export default function PlanSheet({ unit, picked = false, canPick = true, onPick
             </Pill>
           )}
         </div>
+        {views && ask && (
+          <FloorAsk
+            onPick={(n) => {
+              setAsk(false)
+              setSeen(n)
+            }}
+            onClose={() => setAsk(false)}
+          />
+        )}
       </div>
       {seen && (
         <div className="absolute inset-0 z-50" onClick={(e) => e.stopPropagation()}>

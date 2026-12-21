@@ -229,6 +229,7 @@ export default function World({ stop, inset, night = false, hotspots = true, onS
         // the lit places first, then the rest nearest first (PLACES runs from 5 min to 15)
         places.sort((a, b) => b.lit - a.lit)
         const stem = PILL.stem * (parseFloat(getComputedStyle(document.documentElement).fontSize) || 16)
+        const top = Math.max(64, H * 0.1)
         for (const { el, px, py, lit } of places) {
           // (each pill as wide as it is, its name and all: measured once)
           const w = Number((el.dataset.pw ||= el.querySelector('button > span')?.offsetWidth || PILL.w))
@@ -237,7 +238,10 @@ export default function World({ stop, inset, night = false, hotspots = true, onS
           // a single short lift at most (a pill far from its place reads as another's), or for one of
           // those lit, up to six, on a longer stem (a stop's places can crowd round the reserve, as
           // Connectivity's do); a pill that still has no room keeps only its stem and dot, unless lit
-          const lift = (lit ? [0, 1, 2, 3, 4, 5, 6] : [0, 1]).map((k) => k * PILL.step).find(clear)
+          // (never up past the top of the screen, under the logo: on a short or upright screen the
+          // places crowd near its top, and a pill lifted off it was lost)
+          const lifts = (lit ? [0, 1, 2, 3, 4, 5, 6] : [0, 1]).map((k) => k * PILL.step).filter((l, i) => !i || box(l).t >= top)
+          const lift = lifts.find(clear)
           const shown = lift !== undefined || lit
           if (shown) taken.push(box(lift ?? 0))
           const key = shown ? String(lift ?? 0) : 'dot'
@@ -355,6 +359,10 @@ export default function World({ stop, inset, night = false, hotspots = true, onS
           : far
             ? { top: height * 0.1, bottom: height * 0.18, left: width * 0.08, right: card ? side : width * 0.1 }
             : { top: height * 0.12, bottom: height * 0.16, left: width * 0.1, right: side }
+        // (and room above the highest place for its pill, stem and all: on a short screen the places
+        // were framed so near the top that their pills ran off it)
+        const pill = PILL.stem * (parseFloat(getComputedStyle(document.documentElement).fontSize) || 16) + PILL.h + 12
+        padding.top = Math.max(padding.top, Math.min(pill, height * 0.4))
         const cam = map.cameraForBounds(bounds, { bearing, padding })
         const ok = cam && Number.isFinite(cam.zoom) && cam.zoom > 8
         const c = ok ? cam.center : null

@@ -553,41 +553,35 @@ export const LOCATION = {
   ],
 }
 
-export const SPECS = [
+/*
+ * The Specifications section, now the builder's word kept (the team, Dec 2026; the brochure's four
+ * pages of specifications are gone): two of their earlier towers as promised, the renders, and then as
+ * delivered, photographed, side by side in the same order. Urban Nest's render is its brochure's
+ * (riffData.pdf), Urban Grandeur's its road-side day view; the photographs are the towers as built.
+ * Each picture is shown whole; `note` is a fact set over one of them.
+ */
+export const SPEC_PAGES = [
   {
-    title: 'At a Glance',
-    items: [
-      '2BHK & 3BHK-plus deck apartments',
-      'Exquisite architecture and design',
-      'Vehicle-free recreational space',
-      'Mesmerising city vistas',
-      '40,000 to 50,000 sq ft of amenities',
-      '40+ amenities',
-      'Four-level parking facility',
+    id: 'promised',
+    label: 'What we promised',
+    title: 'What we promised',
+    kind: 'Artist’s impression',
+    shots: [
+      { name: 'Urban Nest', image: img('spec-urban-nest-render') },
+      { name: 'Urban Grandeur', image: img('spec-urban-grandeur-render') },
     ],
   },
   {
-    title: 'Safe & Secure Environs',
-    items: ['Video door-phone with intercom', 'Power back-up for lifts & common areas', 'CCTV surveillance', '24×7 professional security'],
+    id: 'delivered',
+    label: 'What we delivered',
+    title: 'What we delivered',
+    kind: 'As built',
+    shots: [
+      { name: 'Urban Nest', image: img('spec-urban-nest-built') },
+      // (Nilesh, 18 Dec 2026)
+      { name: 'Urban Grandeur', image: img('spec-urban-grandeur-built'), note: ['OC received 1st April 2026', '18 months before the RERA date'] },
+    ],
   },
-  {
-    title: 'Eco-Friendly Systems',
-    items: ['Sewage treatment plant', 'Rainwater harvesting', 'Vermiculture pit', 'Solar P.V. panels', 'Organic waste management'],
-  },
-  { title: 'Automated Homes', items: ['Concealed conduit with PVC-insulated copper wiring'] },
-  { title: 'Exquisite Amenities', items: ['Six high-speed elevators per tower', 'EV charging stations'] },
-]
-
-export const SPEC_IMAGE = img('tower-dusk')
-
-// Specifications as four pages, the brochure's groups in its order, each with a picture: `groups`
-// are SPECS' titles; `fit` places the picture in its frame.
-const spec = (title) => SPECS.find((g) => g.title === title)
-export const SPEC_PAGES = [
-  { id: 'glance', label: 'At a Glance', image: img('building-day'), fit: 'object-[66%_50%]', groups: [spec('At a Glance')] },
-  { id: 'safe', label: 'Safe & Secure', image: img('lobby'), fit: 'object-[50%_45%]', groups: [spec('Safe & Secure Environs')] },
-  { id: 'eco', label: 'Eco-Friendly', image: img('landscape'), fit: 'object-[50%_60%]', groups: [spec('Eco-Friendly Systems')] },
-  { id: 'homes', label: 'Homes & Amenities', image: img('r-atrium'), fit: 'object-[45%_50%]', groups: [spec('Automated Homes'), spec('Exquisite Amenities')] },
 ]
 
 /*

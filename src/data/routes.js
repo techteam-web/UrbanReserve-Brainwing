@@ -56,5 +56,5 @@ export const ROUTE_IMAGES = {
   },
   views: (search) => [`${towerFloor(search).floor.tiles}/preview.jpg`],
   location: [LOCATION.map],
-  specifications: SPEC_PAGES.map((p) => p.image),
+  specifications: SPEC_PAGES.flatMap((p) => p.shots.map((s) => s.image)),
 }
