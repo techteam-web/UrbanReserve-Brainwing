@@ -95,10 +95,23 @@ const WINDOWS = `
     diffuseColor.rgb *= 1.0 - (1.0 - aa) * 0.28;
   }`
 
-// the near buildings' lightmap, with their windows over it
+// The near buildings' lightmap, with their windows over it. They are the only buildings in 3D, within
+// 3 km of the reserve (scripts/map/build.mjs, LIT); every one beyond is painted into the ground, roof
+// and shadow. Over their last 600 m they sink into the ground, onto their own roofs painted there, so
+// the 3D city gives way to the painted one without an edge.
+const SINK = { from: 2400, to: 2950, depth: 200 }
 function nearBuildings(material) {
   material.onBeforeCompile = (sh) => {
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vNear;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvNear = (modelMatrix * vec4(transformed, 1.0)).xyz;')
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vNear;')
+      .replace(
+        '#include <project_vertex>',
+        `vec4 nearAt = modelMatrix * vec4(transformed, 1.0);
+        nearAt.z -= smoothstep(${SINK.from.toFixed(1)}, ${SINK.to.toFixed(1)}, length(nearAt.xy)) * ${SINK.depth.toFixed(1)};
+        vNear = nearAt.xyz;
+        vec4 mvPosition = viewMatrix * nearAt;
+        gl_Position = projectionMatrix * mvPosition;`,
+      )
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vNear;')
       .replace('#include <map_fragment>', `#include <map_fragment>\nvec3 fp = vNear; vec3 fn = normalize(cross(dFdx(vNear), dFdy(vNear)));\n${WINDOWS}`)
@@ -121,45 +134,6 @@ function leaves(material) {
                      mix(mix(leafHash(i + vec3(0,0,1)), leafHash(i + vec3(1,0,1)), f.x), mix(leafHash(i + vec3(0,1,1)), leafHash(i + vec3(1,1,1)), f.x), f.y), f.z); }`,
       )
       .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= 0.72 + 0.5 * (leafNoise(vLeaf * 1.1) * 0.6 + leafNoise(vLeaf * 2.7) * 0.4);')
-  }
-  return material
-}
-
-// The far buildings carry only their shape: each face is lit here from its own slope (the sun's side
-// brighter, the roofs palest), in the white tones the near ones were baked in, a little darker at the
-// foot of each wall, as the builder lit them before. Over the last few km to the outer ring they sink
-// into the ground, so they give way gradually to the ring's buildings, which are only roofs on its
-// ground (the ground under them has their own roofs laid in: see scripts/map/bake.py).
-const SINK = { from: 2600, to: 150, depth: 260 }
-function farBuildings(material) {
-  const before = material.onBeforeCompile
-  material.onBeforeCompile = (sh, renderer) => {
-    before?.call(material, sh, renderer)
-    sh.uniforms.uSun = { value: new THREE.Vector3(...SUN) }
-    sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vFar;')
-      .replace(
-        '#include <project_vertex>',
-        `vec4 farAt = modelMatrix * vec4(transformed, 1.0);
-        float inward = ${MAP.half.toFixed(1)} - max(abs(farAt.x), abs(farAt.y));
-        farAt.z -= (1.0 - smoothstep(${SINK.to.toFixed(1)}, ${SINK.from.toFixed(1)}, inward)) * ${SINK.depth.toFixed(1)};
-        vFar = farAt.xyz;
-        vec4 mvPosition = viewMatrix * farAt;
-        gl_Position = projectionMatrix * mvPosition;`,
-      )
-    sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vFar;\nuniform vec3 uSun;')
-      .replace(
-        '#include <map_fragment>',
-        `#include <map_fragment>
-        vec3 fn = normalize(cross(dFdx(vFar), dFdy(vFar)));
-        float tone = fract(sin(dot(floor(vFar.xy / 23.0), vec2(12.9898, 78.233))) * 43758.5453);
-        vec3 wall = tone < 0.25 ? vec3(0.96, 0.97, 0.97) : tone < 0.5 ? vec3(0.89, 0.91, 0.92) : tone < 0.75 ? vec3(0.81, 0.85, 0.87) : vec3(0.9, 0.86, 0.79);
-        float lit = fn.z > 0.5 ? 1.0 : (0.55 + 0.6 * max(dot(fn, uSun), 0.0));
-        diffuseColor.rgb *= wall * min(lit, 1.0);
-        vec3 fp = vFar;
-        ${WINDOWS}`,
-      )
   }
   return material
 }
@@ -271,11 +245,11 @@ export async function loadMapSurely(gl, { tries = 4, gone = () => false, ...opti
 
 /**
  * Loads the map onto `gl` (the stage's context: it picks the texture formats the GPU takes).
- * `onProgress(fraction)` follows the download. Resolves to { group, sky, leafy, update, setNight }:
+ * `onProgress(fraction)` follows the download; `quality` 'tv' takes the smaller textures. Resolves to { group, sky, leafy, update, setNight }:
  * `leafy` are the trees within `leafy` m of the reserve, for leafy models to stand in for (the
  * model's own simple crowns there are put away): each { at: [x, y], z, h, rot, kind }.
  */
-export async function loadMap(gl, { onProgress, leafy: leafyRadius = 0, attempt = 0 } = {}) {
+export async function loadMap(gl, { onProgress, leafy: leafyRadius = 0, quality = 'high', attempt = 0 } = {}) {
   const ktx = new KTX2Loader().setTranscoderPath('/basis/')
   ktx.detectSupport({ extensions: { has: (n) => Boolean(gl.getExtension(n)), get: (n) => gl.getExtension(n) } })
   const gltf = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
@@ -284,7 +258,8 @@ export async function loadMap(gl, { onProgress, leafy: leafyRadius = 0, attempt 
   // (the model is most of the download: its progress stands for the whole)
   const model = gltf.loadAsync(url('urban-reserve-map.glb'), (e) => e.total && onProgress?.(Math.min(0.95, e.loaded / e.total)))
   const tex = (name) =>
-    ktx.loadAsync(url(`${name}.ktx2`)).then((t) => {
+    // (a TV's set is a quarter the size: see src/world/quality.js)
+    ktx.loadAsync(url(`${name}${quality === 'tv' ? '-tv' : ''}.ktx2`)).then((t) => {
       t.colorSpace = THREE.SRGBColorSpace
       t.anisotropy = 8
       return t
@@ -323,7 +298,6 @@ export async function loadMap(gl, { onProgress, leafy: leafyRadius = 0, attempt 
     // the outer ring: ground only, its buildings painted in (see scripts/map/outer.mjs)
     Terrain_Outer: () => keep(edgeFade(unlit({ map: outer }))),
     Buildings_Near: () => keep(nearBuildings(unlit({ map: lightmap }))),
-    Buildings_Far: () => keep(farBuildings(unlit({}))),
     Bridges: () => keep(unlit({ vertexColors: true })),
     Water: () => water,
     Water_Outer: () => water,
@@ -332,10 +306,14 @@ export async function loadMap(gl, { onProgress, leafy: leafyRadius = 0, attempt 
   const group = m.scene
   // (the model is y-up; the scene z-up)
   group.rotation.x = Math.PI / 2
+  // (the buildings and trees come in tiles, Buildings_Near_3_-2 and the like, for the culling: each
+  // kind's tiles share one material)
+  const made = {}
+  const kindOf = (name) => (LOOK[name] ? name : ['Buildings_Near', 'Trees'].find((k) => name.startsWith(k)))
   group.traverse((o) => {
     if (!o.isMesh) return
-    const look = LOOK[o.name] ?? (o.name.startsWith('Trees') ? LOOK.Trees : null)
-    if (look) o.material = look()
+    const kind = kindOf(o.name)
+    if (kind) o.material = made[kind] ??= LOOK[kind]()
     o.matrixAutoUpdate = false
     o.updateMatrix()
   })
@@ -350,7 +328,9 @@ export async function loadMap(gl, { onProgress, leafy: leafyRadius = 0, attempt 
     const p = new THREE.Vector3()
     const q = new THREE.Quaternion()
     const sc = new THREE.Vector3()
-    const gone = new THREE.Matrix4().makeScale(0, 0, 0)
+    // (put away where it stood, at no size: so its tile's bounds, for the culling, stay its own)
+    const gone = new THREE.Matrix4()
+    const none = new THREE.Vector3(0, 0, 0)
     group.traverse((o) => {
       if (!o.isInstancedMesh || !o.name.startsWith('Trees')) return
       const trunk = o.name.includes('Trunks')
@@ -358,7 +338,8 @@ export async function loadMap(gl, { onProgress, leafy: leafyRadius = 0, attempt 
         o.getMatrixAt(i, m4)
         m4.premultiply(o.matrixWorld).decompose(p, q, sc)
         if (Math.hypot(p.x, p.y) > leafyRadius) continue
-        o.setMatrixAt(i, gone)
+        o.getMatrixAt(i, gone)
+        o.setMatrixAt(i, gone.scale(none))
         if (trunk) continue
         const z = groundZ(p.x, p.y)
         // (a round crown's height scale reaches from its centre to its top; a cone's from its base)
@@ -368,6 +349,7 @@ export async function loadMap(gl, { onProgress, leafy: leafyRadius = 0, attempt 
         leafy.push({ at: [p.x, p.y], z, h: Math.max(6, top - z) * 1.3, rot: u * Math.PI * 2, kind: Math.floor(u * 7) % 3 })
       }
       o.instanceMatrix.needsUpdate = true
+      o.computeBoundingSphere()
     })
   }
 

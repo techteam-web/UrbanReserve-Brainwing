@@ -166,7 +166,9 @@ def vertex_colour(nodes, links):
     return a.outputs['Color']
 
 
-for name in ('Buildings_Near', 'Buildings_Far'):
+for name in ('Buildings_Near', 'Buildings_Far', 'Buildings_Paint'):
+    if name not in obj:
+        continue
     assign(obj[name], diffuse(name, vertex_colour))
     obj[name].visible_camera = False
 # the ring's, in the pale tone of the inner square's walls (seen only from above, in its render)
@@ -284,9 +286,11 @@ halves = {'near': meta['NEAR'], 'mid': meta['MID'], 'far': meta['R'], 'outer': m
 # Each render loads only what it shows: the inner pieces without the ring (its large texture), the
 # ring without the inner square's buildings and half a million trees. Together, on a 16 GB Mac, the
 # GPU ran short and whole rows of tiles came out black (Dec 2026).
-# The far piece shows the far buildings' roofs (and shadows) laid in, as the ring's are: in the app the
-# far buildings sink away over the last 2.5 km to the ring (model.js), onto their own roofs. (Seen
-# from any angle, a building stands over its roof's ground, so where it stands its roof never shows.)
+# Every building beyond the app's 3D ones (3 km off: build.mjs, LIT) is laid into the ground it stands
+# on, roof and shadow, as the ring's are: the far buildings in the near (its corners), mid and far
+# pieces, and the near ones of the last 700 m before LIT (Buildings_Paint) in the near piece, for the
+# app's near buildings to sink onto over that band (model.js). (Seen from any angle, a building stands
+# over its roof's ground, so where it stands its roof never shows.)
 # The ring's render keeps the inner square's far ground round its hole, so its edge there takes no sky;
 # its trees and buildings reach 2.6 km in over that ground (outer.mjs, OUTER.band), for the app's fade.
 RING = ('Terrain_Outer', 'Trees_Outer', 'Buildings_Outer')
@@ -303,7 +307,9 @@ for piece in ('near', 'mid', 'far', 'outer'):
         o.hide_render = (o.name != 'Terrain_Far') if piece == 'outer' else was_hidden[o.name]
     for o in ring_things:
         o.hide_render = piece != 'outer'
-    obj['Buildings_Far'].visible_camera = piece == 'far'
+    obj['Buildings_Far'].visible_camera = piece in ('near', 'mid', 'far')
+    if 'Buildings_Paint' in obj:
+        obj['Buildings_Paint'].visible_camera = piece == 'near'
     size = 1024 if TEST else meta['TEX'][piece]
     cam_data.ortho_scale = 2 * halves[piece]
     # (the outer ring is only ever seen from high up: fewer samples do)
@@ -317,12 +323,15 @@ for piece in ('near', 'mid', 'far', 'outer'):
     print(f'[bake] ground-{piece} ({size} px)', flush=True)
     bpy.ops.render.render(write_still=True)
 
-# (and everything as it was, for the buildings' bake)
+# (and everything as it was, for the buildings' bake; the painted copies of the near buildings would
+# stand in their own light, so they go)
 obj['Buildings_Far'].visible_camera = False
 for o in inner_things:
     o.hide_render = was_hidden[o.name]
 for o in ring_things:
     o.hide_render = True
+if 'Buildings_Paint' in obj:
+    bpy.data.objects.remove(obj.pop('Buildings_Paint'))
 
 # ---------------------------------------------------------------- the near buildings' lightmap
 if ONLY and 'buildings' not in ONLY:

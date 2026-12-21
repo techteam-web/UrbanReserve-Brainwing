@@ -9,6 +9,7 @@ import { groundZ, heights } from './map/ground'
 import { createReserve } from './scene'
 import { createClouds } from './clouds'
 import { createBirds } from './birds'
+import { isTV, QUALITY } from './quality'
 import { createDirector, heightScale } from './camera'
 import { SUN } from './light'
 import { toLocal } from './geo'
@@ -116,12 +117,16 @@ export default function World({ stop, inset, night = false, hotspots = true, onS
           zoom: VIEWS.reserve.zoom,
           pitch: VIEWS.reserve.pitch,
           bearing: VIEWS.reserve.bearing,
-          pixelRatio: Math.min(window.devicePixelRatio || 1, 2),
+          // (a TV draws at its screen's own pixels, unsmoothed: see quality.js)
+          pixelRatio: isTV ? 1 : Math.min(window.devicePixelRatio || 1, 2),
+          antialias: !isTV,
         })
       } catch {
         report.current?.('failed')
         return
       }
+      // (should the GPU give up, as a weak one can, the page's picture of the map stands in)
+      map.getCanvas().addEventListener('webglcontextlost', () => report.current?.('failed'))
       let gone = false
       let intro = null
       // how far into the night the world is (0 day, 1 night)
@@ -132,12 +137,12 @@ export default function World({ stop, inset, night = false, hotspots = true, onS
       map.getCanvas().after(cloudCanvas)
       // (the building, in scene metres, so the clouds and their shadows never show through it)
       const solids = SOLIDS.map((s) => ({ ...s, outline: s.outline.map((p) => enu(...p)) }))
-      const clouds = createClouds(cloudCanvas, { scale: lite() ? 0.4 : 0.5, solids })
+      const clouds = createClouds(cloudCanvas, { scale: isTV ? 0.3 : lite() ? 0.4 : 0.5, solids })
       // birds over the neighbourhood fly low among the clouds, on a layer of their own beneath them
       const birdCanvas = document.createElement('canvas')
       birdCanvas.className = 'pointer-events-none absolute inset-0 h-full w-full'
       cloudCanvas.before(birdCanvas)
-      const birds = reduced() ? null : createBirds(birdCanvas, { sun: SUN })
+      const birds = reduced() || isTV ? null : createBirds(birdCanvas, { sun: SUN })
 
       let size = [0, 0]
       const measure = () => {
@@ -262,15 +267,17 @@ export default function World({ stop, inset, night = false, hotspots = true, onS
       }
 
       // the reserve, on the map's model, whose water and ground stand in for the scene's own
-      const reserve = createReserve({ places: PLACES, shadows: !lite(), sea: false, ground: false, onFrame, onProgress: progress })
+      const reserve = createReserve({ places: PLACES, shadows: !lite() && !isTV, sea: false, ground: false, onFrame, onProgress: progress })
       // The map itself, downloading now: the model, its baked textures, its ground's heights; the
       // drives to each place go on it once the heights are in. Each frame the sky follows the camera,
       // the water moves and the drives' lines take the zoom's widths.
       let model = null
       let routes = null
       const routeState = { all: 0, lit: [], reveal: 0 }
-      // (the nearest trees leafy, as Rustomjee's map's: fewer of them on phones and tablets)
-      const mapReady = Promise.all([loadMapSurely(map.gl, { onProgress: (f) => progress('map', f), leafy: lite() ? 700 : 1100, gone: () => gone }), heights]).then(([m]) => {
+      // (the nearest trees leafy, as Rustomjee's map's: fewer of them on phones and tablets, fewer
+      // still on a TV. Each is a model of about a thousand triangles: at 1.1 km there were 6,800 of
+      // them, 6.6 million triangles a frame, half the map's, Dec 2026; past them the map's own crowns)
+      const mapReady = Promise.all([loadMapSurely(map.gl, { onProgress: (f) => progress('map', f), leafy: isTV ? 150 : lite() ? 300 : 400, quality: QUALITY, gone: () => gone }), heights]).then(([m]) => {
         if (gone) return
         model = m
         reserve.add(m.group, m.sky)

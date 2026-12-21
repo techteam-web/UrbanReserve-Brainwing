@@ -740,6 +740,16 @@ function buildingMesh(list, lit) {
 }
 addMesh('Buildings_Near', buildingMesh(charts, true))
 addMesh('Buildings_Far', buildingMesh(far, false))
+// The near buildings in their last stretch before LIT, for the bake alone: their roofs laid into the
+// near ground, as the far ones' are in theirs, for the app's near buildings to sink onto over that
+// band, so the city's 3D gives way to its painted ground without an edge (model.js; scripts/map/bake.py).
+// Beyond LIT the app has no 3D buildings at all: the far ones are only ever painted (Dec 2026, for TVs).
+const PAINT_FROM = LIT - 700
+// (each a hair above the building it copies: level with it, the copy's roof stood in the real one's
+// shadow, and came out black)
+const paint = buildingMesh(near.filter((b) => Math.hypot(...b.poly[0][0]) > PAINT_FROM), false)
+for (let i = 2; i < paint.pos.length; i += 3) paint.pos[i] += 0.4
+addMesh('Buildings_Paint', paint)
 
 /* ================================================================ the reserve, for its shadows */
 // its towers and podium, and the trees on its plot (crowns as hexagons), each an outline raised from

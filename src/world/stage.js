@@ -23,14 +23,14 @@ export const DISTANCE = 0.5 / Math.tan(FOV / 2)
 const CIRC = 40075016.686
 const RAD = Math.PI / 180
 
-export function createStage({ container, center, zoom, pitch = 0, bearing = 0, pixelRatio = 1 }) {
+export function createStage({ container, center, zoom, pitch = 0, bearing = 0, pixelRatio = 1, antialias = true }) {
   const canvas = document.createElement('canvas')
   canvas.className = 'absolute inset-0 h-full w-full outline-none'
   const surface = document.createElement('div')
   surface.className = 'absolute inset-0'
   surface.append(canvas)
   container.append(surface)
-  const gl = canvas.getContext('webgl2', { antialias: true, powerPreference: 'high-performance', alpha: false, stencil: false, preserveDrawingBuffer: false })
+  const gl = canvas.getContext('webgl2', { antialias, powerPreference: 'high-performance', alpha: false, stencil: false, preserveDrawingBuffer: false })
   if (!gl) {
     surface.remove()
     throw new Error('WebGL 2 is not available')
