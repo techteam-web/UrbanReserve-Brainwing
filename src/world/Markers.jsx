@@ -1,3 +1,4 @@
+import { useId } from 'react'
 import { Icon } from '../components/ui'
 import { Mark } from '../art/Brand'
 
@@ -11,6 +12,7 @@ export function Anchor({ id, register, show, children }) {
 }
 
 export function Pin({ place, active, dim, onClick }) {
+  const body = useId()
   return (
     <button
       onClick={onClick}
@@ -38,7 +40,23 @@ export function Pin({ place, active, dim, onClick }) {
       </span>
       {/* World lengthens the stem (--lift) when another place's pill is in the way */}
       <span className="w-px bg-linear-to-b from-gold/80 to-gold/0 transition-[height] duration-700" style={{ height: `calc(${active ? '4rem' : '2.25rem'} + var(--lift, 0px))` }} />
-      <span className="size-1.5 rounded-full bg-gold shadow-[0_0_10px_3px_rgb(230_201_131/0.7)]" />
+      {/* the foot: a teardrop marker over the place, its tip on it, floating gently as a balloon
+          rides, over its soft shadow on the ground (larger, and lit, for the place picked) */}
+      <span className="relative flex flex-col items-center">
+        <svg viewBox="0 0 32 42" aria-hidden="true" className={`pin-float relative z-10 overflow-visible drop-shadow-[0_6px_10px_rgb(0_0_0/0.45)] transition-[width,height] duration-500 ${active ? 'h-[3.1rem] w-[2.36rem]' : 'h-[2.5rem] w-[1.9rem]'}`}>
+          <defs>
+            <linearGradient id={body} x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stopColor="#f8b27f" />
+              <stop offset="0.55" stopColor="#ec6626" />
+              <stop offset="1" stopColor="#b9481a" />
+            </linearGradient>
+          </defs>
+          {active && <circle cx="16" cy="15.5" r="15" fill="none" stroke="#fff" strokeOpacity="0.35" strokeWidth="5" />}
+          <path d="M16 41C16 41 3 26.4 3 15.5a13 13 0 0 1 26 0C29 26.4 16 41 16 41Z" fill={`url(#${body})`} stroke="#fff" strokeWidth="1.8" strokeLinejoin="round" />
+          <circle cx="16" cy="15.5" r="5.2" fill="#10261f" stroke="#fff" strokeOpacity="0.9" strokeWidth="1.2" />
+        </svg>
+        <span aria-hidden="true" className={`pin-shadow top-full ${active ? 'h-2.5 w-9' : 'h-2 w-7'}`} />
+      </span>
     </button>
   )
 }

@@ -162,14 +162,11 @@ export const OVERVIEW = {
     image: img('r-pavilion'),
   },
   building: {
-    title: 'Building View',
-    // `edges`: the render's own colours down its left and right edges (sampled at EDGE_STOPS % of its
-    // height, sky to street), for the panel either side of the tower to carry them out; or `surround:
-    // 'blur'`, where the render has trees or ground right to its edges, to stand on a blurred copy of itself
+    title: ['Building', 'View'],
     views: [
-      // the project's own renders (sent 26 Nov 2026, without watermark)
-      { id: 'day', label: 'Day', image: img('tower-day'), surround: 'blur' },
-      { id: 'evening', label: 'Evening', image: img('tower-evening'), surround: 'blur' },
+      // the project's own renders, landscape (sent 21 Dec 2026): across the whole screen
+      { id: 'day', label: 'Day', image: img('tower-day') },
+      { id: 'evening', label: 'Evening', image: img('tower-evening') },
     ],
   },
   lobby: {

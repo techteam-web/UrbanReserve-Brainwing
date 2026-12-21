@@ -274,12 +274,11 @@ export function createReserve({ places, shadows = true, sea = true, ground: catc
   beacon.visible = false
   scene.add(beacon)
 
-  // the pulses are made as they are needed: one per place lit at once
-  const ringMat = () => new THREE.MeshBasicMaterial({ color: '#ffb36b', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide })
+  // the pulses are made as they are needed: one per place lit at once, a thin beam of light over it
+  // (the marker over it is the pin's own, on the page: Markers.jsx)
   const pulses = []
   const makePulse = () => {
     const g = new THREE.Group()
-    for (let i = 0; i < 3; i++) g.add(new THREE.Mesh(new THREE.RingGeometry(0.9, 1, 96), ringMat()))
     g.add(beam(2.2, 160, '#ffb36b', 0.9, 2.5))
     g.visible = false
     scene.add(g)
@@ -525,15 +524,7 @@ export function createReserve({ places, shadows = true, sea = true, ground: catc
 
     for (const g of pulses) {
       if (!g.visible) continue
-      g.children.forEach((r, i) => {
-        if (r.material.uniforms) {
-          r.material.uniforms.uTime.value = t
-          return
-        }
-        const k = (t * 0.45 + i / 3) % 1
-        r.scale.setScalar(12 + k * 110)
-        r.material.opacity = (1 - k) * 0.8
-      })
+      for (const b of g.children) b.material.uniforms.uTime.value = t
     }
   }
 

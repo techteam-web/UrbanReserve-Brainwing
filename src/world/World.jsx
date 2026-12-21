@@ -316,7 +316,7 @@ export default function World({ stop, inset, night = false, hotspots = true, onS
 
       // `closer` brings a wide screen's camera in (by zoom levels); a narrower one keeps the plain fit,
       // or the places at its edges run under the card
-      function fit(bounds, bearing, pitch, closer = 0, far = false) {
+      function fit(bounds, bearing, pitch, closer = 0, far = false, card = false) {
         const { width, height } = map.getContainer().getBoundingClientRect()
         const stacked = Boolean(insetRef.current)
         // leave room for the rail and the card either side. A stacked layout's map is padded for its
@@ -325,11 +325,12 @@ export default function World({ stop, inset, night = false, hotspots = true, onS
         // (a wide screen keeps the card's side clear, and little more: the camera comes in close and low,
         // as Rustomjee's does over its places)
         const side = width * (stacked ? 0.06 : 0.3)
-        // (a far drive, the airport's, keeps tight margins: with the card's it ran past the map's ring)
+        // (a far drive, the airport's, keeps tight margins, but with its card in, the card's side clear,
+        // or the card came in over the airport)
         const padding = stacked
           ? { top: height * 0.03, bottom: height * 0.03, left: side, right: side }
           : far
-            ? { top: height * 0.1, bottom: height * 0.18, left: width * 0.08, right: width * 0.1 }
+            ? { top: height * 0.1, bottom: height * 0.18, left: width * 0.08, right: card ? side : width * 0.1 }
             : { top: height * 0.12, bottom: height * 0.16, left: width * 0.1, right: side }
         const cam = map.cameraForBounds(bounds, { bearing, padding })
         const ok = cam && Number.isFinite(cam.zoom) && cam.zoom > 8
@@ -349,7 +350,7 @@ export default function World({ stop, inset, night = false, hotspots = true, onS
         const i = placeIndex(id)
         if (i >= 0) {
           const v = placeView(PLACES[i])
-          return { ...v, ...fit(v.bounds, v.bearing, v.pitch, 0, v.far) }
+          return { ...v, ...fit(v.bounds, v.bearing, v.pitch, 0, v.far, true) }
         }
         return VIEWS[id] ?? VIEWS.reserve
       }
