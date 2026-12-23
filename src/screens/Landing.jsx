@@ -8,9 +8,10 @@ import Botanical from '../art/Botanical'
 
 // how the picture is framed: .home-frame's object-position, and the img's scale-[1.04]
 const FRAME = { x: 0.72, y: 0.4, zoom: 1.04 }
-// smaller than this, and the name stays in the middle (a phone held upright, where the towers and the
-// trees fill the screen and no sky is left big enough for it)
+// smaller than this in the sky, and the name goes low over the trees (a phone held upright, where the
+// towers fill the screen and no sky is left big enough for it); smaller still, it stays in the middle
 const SMALLEST = 0.4
+const SMALLEST_LOW = 0.3
 // out in the sky its shade narrows a little and lightens, so it doesn't spill over the towers
 const POOL_OUT = { scaleX: 0.72, opacity: 0.75 }
 // staying in the middle
@@ -51,13 +52,15 @@ function settleAt(screen, pane, lockup) {
     const b = sky.centre ? H - parseFloat(pad.paddingBottom) : Math.min(y1 - air, H - parseFloat(pad.paddingBottom))
     if (r <= l || b <= t) return []
     const k = Math.min(1, (r - l) / w, (b - t) / h)
-    if (!sky.centre) return [{ k, first: sky.first && k >= sky.first, x: l + (r - l - w * k) / 2, y: t + (b - t - h * k) * sky.v }]
+    if (!sky.centre) return [{ k, first: sky.first && k >= sky.first, last: sky.last, x: l + (r - l - w * k) / 2, y: t + (b - t - h * k) * sky.v }]
     // or centred on a point of the screen (kept inside its margins)
     const [cx, cy] = [Math.max(W * sky.centre[0], l + (w * k) / 2), Math.min(Math.max(H * sky.centre[1], parseFloat(pad.paddingTop) + (h * k) / 2), H - parseFloat(pad.paddingBottom) - (h * k) / 2)]
     return [{ k, first: sky.first && k >= sky.first, trees: true, x: cx - (w * k) / 2, y: cy - (h * k) / 2 }]
   })
-  const best = spots.find((p) => p.first) ?? spots.reduce((a, p) => (p.k > a.k ? p : a), { k: 0 })
-  if (best.k < SMALLEST) return STAY
+  const inSky = spots.filter((p) => !p.last)
+  let best = inSky.find((p) => p.first) ?? inSky.reduce((a, p) => (p.k > a.k ? p : a), { k: 0 })
+  if (best.k < SMALLEST) best = spots.filter((p) => p.last).reduce((a, p) => (p.k > a.k ? p : a), { k: 0 })
+  if (best.k < (best.last ? SMALLEST_LOW : SMALLEST)) return STAY
   // the small line shrinks less than the name, so it stays readable, up to the name's width
   const line = Math.max(1, Math.min(1 / best.k, w / lockup.querySelector('[data-line]').offsetWidth))
   return { lockup: { x: best.x - left, y: best.y - top, scale: best.k }, line: { scale: line }, pool: best.trees ? POOL_GONE : POOL_OUT, shade: { autoAlpha: best.trees ? 1 : 0 } }
@@ -130,7 +133,7 @@ export default function Landing() {
       <Botanical kind="seed" seed={19} depth={-24} className="left-[44%] top-[16vh] hidden w-[clamp(2rem,3vw,3.5rem)] -rotate-12 text-ivory/20 lg:block" />
 
       <div ref={pane} className="safe pane relative flex h-full flex-col items-center justify-center-safe pb-(--chrome-bot) text-center">
-        <div ref={lockup} className="relative isolate flex flex-col items-center">
+        <div ref={lockup} data-home-lockup className="relative isolate flex flex-col items-center">
           {/* a soft pool of forest shade under the words, which goes where they go */}
           <div ref={pool} aria-hidden="true" className="home-pool pointer-events-none absolute -inset-x-full inset-y-[-45%] -z-10" />
           {/* the intro film's logo lands here, so while it runs the mark stands still for it */}

@@ -10,11 +10,14 @@ if (!fresh && import.meta.env.DEV) console.warn('src/data/routes.json was made f
 // Every place with its brochure travel time and, when available, its road route from the reserve.
 export const PLACES = LOCATION.rings.flatMap((r) => r.places.map((p) => ({ ...p, mins: r.mins, route: fresh ? (ROUTES.routes[p.name] ?? null) : null })))
 
-// The roads and the metro line the Connectivity view lights, with their paths (scripts/routes.mjs), and
-// which place stands for each.
-export const CORRIDORS = (LOCATION.corridors ?? []).map((c) => ({ ...c, path: fresh ? (ROUTES.corridors?.[c.name]?.path ?? null) : null }))
+// The roads the map lights, with their paths and each point's width in metres (scripts/routes.mjs),
+// and which place stands for each.
+export const CORRIDORS = (LOCATION.corridors ?? []).map((c) => {
+  const saved = fresh ? ROUTES.corridors?.[c.name] : null
+  return { ...c, path: saved?.path ?? null, width: saved?.width ?? null }
+})
 // those a stop lights: every one, at every stop, all the while the map is seen (the team, Dec 2026:
-// the roads and the metro stay lit in their colours, not only in Connectivity)
+// the roads stay lit in their colours, not only in Connectivity)
 export const litCorridors = () => CORRIDORS.map((c, i) => i)
 
 // The kinds of place, in the order the page offers them, with their labels there.

@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useEffectEvent, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { gsap, useGSAP, reduced } from '../gsap/gsapConfig'
 import { useIntro } from '../hooks/useIntro'
 import { useScrub } from '../hooks/useScrub'
@@ -10,7 +10,8 @@ import { Icon, Segmented, Swap } from '../components/ui'
 import ZoomPan from '../components/ZoomPan'
 import Botanical from '../art/Botanical'
 import ModeSwitch from './ModeSwitch'
-import FloorViewsCard from './FloorViewsCard'
+import FloorViewsCard, { FloorMenu } from './FloorViewsCard'
+import { areasOf } from '../data/rooms'
 
 const PanoramaViewer = lazy(() => import('../components/PanoramaViewer'))
 
@@ -314,14 +315,76 @@ function FlatPanel({ tower, floor, flat, mode, vs, onClose, onView, onMode, onCo
   )
 }
 
+// The home's own drawing, small, at the foot of its view (the client, Dec 2026), and with `radar` (the
+// unit finder's only) over it the way the view looks, as Rustomjee's plans draw it: a cone of gold from the middle of the
+// home, always the same point, turned to the balcony the view is seen from (the one picked on the
+// drawing, or else the largest) and running out through it, past the drawing's edge.
+const CONE = { spread: 30, past: 14 }
+function PlanCard({ unit, spot, radar }) {
+  const id = useId()
+  const balconies = areasOf(unit).balcony ?? []
+  const at = balconies[spot] ?? balconies.reduce((best, b) => (b[2] * b[3] > (best?.[2] ?? 0) * (best?.[3] ?? 0) ? b : best), null)
+  // the drawing's own units: its height is 100
+  const W = 100 * unit.aspect
+  const cone = useMemo(() => {
+    if (!at) return null
+    const o = [W / 2, 50]
+    const b = [((at[0] + at[2] / 2) / 100) * W, at[1] + at[3] / 2]
+    const r = Math.atan2(b[0] - o[0], -(b[1] - o[1]))
+    const len = Math.hypot(b[0] - o[0], b[1] - o[1]) + CONE.past
+    const ray = (deg) => {
+      const a = r + (deg * Math.PI) / 180
+      return [o[0] + Math.sin(a) * len, o[1] - Math.cos(a) * len]
+    }
+    return { o, len, tip: [o[0] + Math.sin(r) * len, o[1] - Math.cos(r) * len], l: ray(-CONE.spread), r: ray(CONE.spread) }
+  }, [at, W])
+  const size = `min(clamp(7.5rem,26vh,15rem), calc(min(32rem, 100vw - 2 * var(--gutter) - 3rem) / ${unit.aspect}))`
+
+  return (
+    <figure data-view-in className="relative mb-2 mr-2 shrink-0 self-end">
+      <div className="rounded-xl bg-white/95 p-2 shadow-[0_24px_60px_-20px_rgb(0_0_0/0.7)] ring-1 ring-ivory/20">
+        <div className="relative" style={{ height: size, aspectRatio: unit.aspect }}>
+          <img src={unit.plan} alt={`${unit.label} floor plan`} draggable="false" className="absolute inset-0 size-full object-contain" />
+          {radar && cone && (
+            <svg viewBox={`0 0 ${W} 100`} preserveAspectRatio="none" aria-hidden="true" className="absolute inset-0 size-full overflow-visible">
+              <defs>
+                <linearGradient id={id} gradientUnits="userSpaceOnUse" x1={cone.o[0]} y1={cone.o[1]} x2={cone.tip[0]} y2={cone.tip[1]}>
+                  <stop offset="0" stopColor="#c9a24a" stopOpacity="0.75" />
+                  <stop offset="0.75" stopColor="#d9b562" stopOpacity="0.4" />
+                  <stop offset="1" stopColor="#e6c77c" stopOpacity="0.08" />
+                </linearGradient>
+              </defs>
+              <path d={`M${cone.o[0]} ${cone.o[1]}L${cone.l[0]} ${cone.l[1]}A${cone.len} ${cone.len} 0 0 1 ${cone.r[0]} ${cone.r[1]}Z`} fill={`url(#${id})`} />
+              {[cone.l, cone.r].map(([x, y], k) => (
+                <line key={k} x1={cone.o[0]} y1={cone.o[1]} x2={x} y2={y} vectorEffect="non-scaling-stroke" className="stroke-[#b8913c] stroke-[1.25]" />
+              ))}
+              {/* where the view is seen from */}
+              <circle cx={cone.o[0]} cy={cone.o[1]} r="5.5" className="view-ping fill-none stroke-[#b8913c]" vectorEffect="non-scaling-stroke" />
+              <circle cx={cone.o[0]} cy={cone.o[1]} r="3.6" className="fill-forest-950" />
+              <circle cx={cone.o[0]} cy={cone.o[1]} r="1.5" className="fill-[#e6c77c]" />
+            </svg>
+          )}
+        </div>
+      </div>
+      <figcaption className="sr-only">{unit.label}: the way the view looks out, from the balcony it is seen from</figcaption>
+    </figure>
+  )
+}
+
+const ROUND = 'grid size-11 shrink-0 place-items-center rounded-full border border-ivory/20 bg-forest-950/70 text-ivory shadow-[0_12px_30px_-12px_rgb(0_0_0/0.7)] backdrop-blur-xl transition-colors duration-300 hover:border-gold hover:bg-gold hover:text-forest-950 active:scale-95 disabled:pointer-events-none disabled:opacity-35'
+
 /**
  * The view from a home, over the floor's plan rather than off to the Views section: the 360° view from
  * the nearest floor that has one, turned the way the home looks out and held there as a still picture,
  * as the comparison of views shows them. The × (or Esc) closes it, back to the plan as it was. The
  * unit finder's plans open it too, for a home on a floor picked there (`unit`, a home of the finder's,
- * joined flats and all, in place of a flat of the floor's).
+ * joined flats and all, in place of a flat of the floor's). With `plan`, the home's drawing is at the
+ * foot; with `radar` too (the unit finder's only, the client, Dec 2026), the way it looks out drawn
+ * over it (`spot`, the balcony it was opened from). With `floors` and `onFloor`, the floor it is
+ * seen from can be changed in its head, a step at a time or from the menu (the client, Dec 2026), without
+ * going back to the plan.
  */
-export function HomeView({ tower, floor, flat, unit: home, onClose }) {
+export function HomeView({ tower, floor, flat, unit: home, onClose, floors, onFloor, plan = false, radar = false, spot }) {
   const root = useRef(null)
   const closer = useRef(null)
   const unit = home ?? unitOf(flat)
@@ -360,6 +423,8 @@ export function HomeView({ tower, floor, flat, unit: home, onClose }) {
     closer.current?.focus()
     const onKey = (e) => {
       if (e.key !== 'Escape') return
+      // (the floor menu, open, closes first)
+      if (root.current?.querySelector('[aria-haspopup][aria-expanded="true"]')) return
       e.preventDefault()
       e.stopImmediatePropagation()
       close()
@@ -371,6 +436,7 @@ export function HomeView({ tower, floor, flat, unit: home, onClose }) {
     }
   }, [])
 
+  const i = floors?.indexOf(floor.n) ?? -1
   return (
     <div ref={root} role="dialog" aria-modal="true" aria-label={`The view from ${unit.label}`} className="absolute inset-0 z-50 bg-forest-950 text-ivory">
       <Suspense fallback={null}>
@@ -379,19 +445,30 @@ export function HomeView({ tower, floor, flat, unit: home, onClose }) {
       <div className="pointer-events-none absolute inset-x-0 top-0 h-[22vh] bg-linear-to-b from-forest-950/65 to-transparent" />
       <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[30vh] bg-linear-to-t from-forest-950/80 to-transparent" />
 
-      <button
-        ref={closer}
-        onClick={onClose}
-        aria-label="Close the view"
-        title="Close the view"
-        className="absolute right-(--gutter) top-[calc((var(--chrome-top)-2.75rem)/2)] z-10 grid size-11 place-items-center rounded-full border border-ivory/20 bg-forest-950/70 text-ivory shadow-[0_12px_30px_-12px_rgb(0_0_0/0.7)] backdrop-blur-xl transition-colors duration-300 hover:border-gold hover:bg-gold hover:text-forest-950 active:scale-95"
-      >
-        <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true">
-          <path d="M6 6l12 12M18 6L6 18" />
-        </svg>
-      </button>
+      <div className="absolute right-(--gutter) top-[calc((var(--chrome-top)-2.75rem)/2)] z-10 flex items-center gap-2">
+        {floors && onFloor && (
+          <div role="group" aria-label="The floor it is seen from" className="flex items-center gap-1.5">
+            <button onClick={() => onFloor(floors[i + 1])} disabled={i < 0 || i >= floors.length - 1} aria-label="The floor above" title="The floor above" className={`${ROUND} [@media(max-height:32rem)]:hidden`}>
+              <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M6 15l6-6 6 6" />
+              </svg>
+            </button>
+            <FloorMenu floors={floors} value={floor.n} onPick={onFloor} prefix="Seen from" label="Floors to see the view from" />
+            <button onClick={() => onFloor(floors[i - 1])} disabled={i <= 0} aria-label="The floor below" title="The floor below" className={`${ROUND} [@media(max-height:32rem)]:hidden`}>
+              <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M6 9l6 6 6-6" />
+              </svg>
+            </button>
+          </div>
+        )}
+        <button ref={closer} onClick={onClose} aria-label="Close the view" title="Close the view" className={`${ROUND} ml-1`}>
+          <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true">
+            <path d="M6 6l12 12M18 6L6 18" />
+          </svg>
+        </button>
+      </div>
 
-      {/* what the view is, on the left */}
+      {/* what the view is, on the left; the home's drawing, if it has it, on the right */}
       <div className="pointer-events-none absolute inset-x-(--gutter) bottom-[calc(var(--chrome-bot)+var(--watermark-h)+0.75rem)] flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div className="max-w-[30rem] [text-shadow:0_1px_14px_rgb(0_0_0/0.5)]">
           <p data-view-in className="label text-[max(0.6rem,9px)] text-gold-lit">
@@ -404,6 +481,7 @@ export function HomeView({ tower, floor, flat, unit: home, onClose }) {
             A drone photograph from {tower.label} at the height of the {floorName(view.id).toLowerCase()}, turned the way this home looks out.
           </p>
         </div>
+        {plan && <PlanCard unit={unit} spot={spot} radar={radar} />}
       </div>
     </div>
   )
@@ -606,7 +684,8 @@ export default function FloorPlan({ at }) {
         )}
       </div>
 
-      {viewing && flat && <HomeView tower={tower} floor={floor} flat={flat} onClose={() => setViewing(false)} />}
+      {/* its floor can be changed from the view itself (the plan behind follows) */}
+      {viewing && flat && <HomeView tower={tower} floor={floor} flat={flat} plan floors={tower.floors.map((f) => f.n)} onFloor={(n) => show(n)} onClose={() => setViewing(false)} />}
       {comparing && <FloorViewsCard tower={tower} floor={floor} flat={flat} vs={vs} onPick={compare} onClose={endCompare} />}
     </section>
   )

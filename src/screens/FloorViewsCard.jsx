@@ -6,8 +6,9 @@ import { SCENES } from '../data/scenes'
 
 const PanoramaViewer = lazy(() => import('../components/PanoramaViewer'))
 
-// The floor picked to set against this one: a button with the floor, and a menu of every floor below it.
-function FloorMenu({ floors, current, value, onPick }) {
+// A floor to pick: a button with the floor, and a menu of every floor below it. Here, the floor to set
+// against this one; over the view from a home, the floor it is seen from (`prefix` names which).
+export function FloorMenu({ floors, current, value, onPick, prefix = 'Compare with', label = 'Floors to compare with' }) {
   const [open, setOpen] = useState(false)
   const root = useRef(null)
   useEffect(() => {
@@ -33,7 +34,7 @@ function FloorMenu({ floors, current, value, onPick }) {
         aria-expanded={open}
         className={`label flex h-11 items-center gap-2 rounded-full border px-4 text-[max(0.58rem,9px)] tracking-[0.16em] backdrop-blur-xl transition-colors duration-300 ${open ? 'border-gold bg-gold text-forest-950' : 'border-ivory/20 bg-forest-950/60 text-ivory hover:border-ivory/60'}`}
       >
-        <span className={open ? 'text-forest-950/70' : 'text-ivory/60'}>Compare with</span>
+        <span className={`max-sm:hidden ${open ? 'text-forest-950/70' : 'text-ivory/60'}`}>{prefix}</span>
         {floorName(value)}
         <svg viewBox="0 0 12 12" aria-hidden="true" className={`size-2.5 transition-transform duration-300 ${open ? 'rotate-180' : ''}`}>
           <path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
@@ -41,7 +42,7 @@ function FloorMenu({ floors, current, value, onPick }) {
       </button>
       <div
         role="group"
-        aria-label="Floors to compare with"
+        aria-label={label}
         className={`absolute right-0 top-full z-10 mt-2 w-[17rem] origin-top-right rounded-2xl border border-ivory/10 bg-forest-950/95 p-3 shadow-[0_30px_60px_-20px_rgb(0_0_0/0.8)] backdrop-blur-xl transition-[opacity,transform] duration-200 ${
           open ? 'scale-100 opacity-100' : 'pointer-events-none -translate-y-1 scale-[0.98] opacity-0'
         }`}

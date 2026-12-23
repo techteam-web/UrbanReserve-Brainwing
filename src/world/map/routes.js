@@ -181,43 +181,50 @@ export function createRoutes(places) {
  * along it away from the reserve's side. `corridors` are { name, color, path: [lng, lat]s }; they fade
  * in and out (`setLit`, indices into them) as the views change.
  */
+// The roads, filled from one side to the other (the client, Dec 2026): each a ribbon the road's own
+// width on the ground (`aOff`, from its middle to its edge, in metres), never thinner on screen than
+// `uMinPx`, so a road far off still reads. `uSpread` widens it, for the glow round it.
 const CORRIDOR_VERT = `
-  attribute vec3 aPrev, aNext; attribute float aSide, aDist, aCorr;
-  uniform vec2 uViewport; uniform float uWidth; uniform float uOn[4]; uniform vec3 uColors[4];
-  varying float vSide, vDist, vOn; varying vec3 vColor;
-  vec2 screen(vec4 c){ return c.xy / max(c.w, 1e-4) * uViewport * 0.5; }
+  attribute vec3 aOff; attribute float aSide, aAlong, aCorr;
+  uniform vec2 uViewport; uniform float uMinPx, uSpread; uniform float uOn[4]; uniform vec3 uColors[4];
+  varying float vSide, vAlong, vOn; varying vec3 vColor;
   void main(){
     mat4 m = projectionMatrix * modelViewMatrix;
     vec4 c = m * vec4(position, 1.0);
-    vec2 d = screen(m * vec4(aNext, 1.0)) - screen(m * vec4(aPrev, 1.0));
-    vec2 n = length(d) > 1e-5 ? normalize(vec2(-d.y, d.x)) : vec2(0.0, 1.0);
-    float hw = uWidth * 0.5 + 1.0;
-    c.xy += n * aSide * hw / (uViewport * 0.5) * c.w;
-    gl_Position = c;
-    vSide = aSide * hw / max(uWidth * 0.5, 0.5);
-    vDist = aDist;
-    int k = int(aCorr + 0.5);
-    vOn = uOn[k];
-    vColor = uColors[k];
+    vec4 e = m * vec4(position + aOff * uSpread, 1.0);
+    vec2 hv = uViewport * 0.5;
+    vec2 sc = c.xy / max(c.w, 1e-4) * hv;
+    vec2 se = e.xy / max(e.w, 1e-4) * hv;
+    vec2 d = se - sc;
+    float px = length(d);
+    float k = px > 1e-3 ? max(1.0, uMinPx * 0.5 / px) : 1.0;
+    gl_Position = vec4((sc + d * k) / hv * c.w, c.z, c.w);
+    vSide = aSide;
+    vAlong = aAlong;
+    int i = int(aCorr + 0.5);
+    vOn = uOn[i];
+    vColor = uColors[i];
   }`
 const CORRIDOR_FRAG = `
-  uniform float uWidth, uGlow, uTime, uOpacity;
-  varying float vSide, vDist, vOn; varying vec3 vColor;
+  uniform float uGlow, uTime, uOpacity;
+  varying float vSide, vAlong, vOn; varying vec3 vColor;
   void main(){
     float s = abs(vSide);
-    // a pulse every 700 m, running along at 260 m a second, a bright head with a short tail behind it
-    float ph = fract(vDist / 700.0 - uTime * 0.37);
-    float pulse = smoothstep(0.0, 0.05, ph) * (1.0 - smoothstep(0.05, 0.32, ph));
+    // one pulse to a road (the client, Dec 2026), running its whole length from the end by the reserve
+    // to the far one every 6 s: a bright head and a long tail behind it, coming in at the start and
+    // going out past the end whole
+    float head = fract(uTime / 6.0) * 1.4 - 0.1;
+    float d = head - vAlong;
+    float pulse = d < 0.0 ? smoothstep(-0.012, 0.0, d) : 1.0 - smoothstep(0.0, 0.25, d);
     float a;
-    vec3 col;
+    vec3 col = vColor;
     if (uGlow > 0.5) {
-      a = pow(max(0.0, 1.0 - s), 1.8) * (0.45 + 0.55 * pulse);
-      col = vColor;
+      a = pow(max(0.0, 1.0 - s), 1.6) * (0.4 + 0.6 * pulse);
     } else {
-      a = 1.0 - smoothstep(1.0 - 2.0 / max(uWidth, 1.0), 1.0, s);
-      // its edges a shade deeper, its middle lit by the pulse
-      col = mix(vColor * 0.78, vColor, 1.0 - s * s);
-      col = mix(col, vec3(1.0, 0.98, 0.92), pulse * 0.65 * (1.0 - s));
+      // the whole road in its colour, its edges softened, a shade deeper at the kerbs, lit by the pulse
+      a = 1.0 - smoothstep(0.9, 1.0, s);
+      col = mix(vColor * 0.82, vColor, 1.0 - s * s * 0.6);
+      col = mix(col, vec3(1.0, 0.98, 0.92), pulse * 0.55);
     }
     a *= uOpacity * vOn;
     if (a < 0.003) discard;
@@ -227,38 +234,35 @@ const CORRIDOR_FRAG = `
 
 export function createCorridors(corridors) {
   const P = []
-  const A = []
-  const B = []
+  const off = []
   const side = []
-  const dist = []
+  const along = []
   const corr = []
   const idx = []
   corridors.forEach((c, i) => {
     if (!c.path || c.path.length < 2) return
-    const flat = c.path.map((at) => toLocal(SITE.at, at))
-    const pts = []
-    for (let k = 0; k < flat.length - 1; k++) {
-      const [x0, y0] = flat[k]
-      const [x1, y1] = flat[k + 1]
-      const n = Math.max(1, Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 12))
-      for (let j = 0; j < n; j++) pts.push([x0 + ((x1 - x0) * j) / n, y0 + ((y1 - y0) * j) / n])
-    }
-    pts.push(flat.at(-1))
+    // (the routes script has the path every 10 m, each point with the road's width there)
+    let pts = c.path.map((at) => toLocal(SITE.at, at))
+    let widths = c.width ?? pts.map(() => c.lane * 1.7)
     // (the pulses run away from the reserve: from the end of the path nearer it)
-    if (Math.hypot(...pts[0]) > Math.hypot(...pts.at(-1))) pts.reverse()
+    if (Math.hypot(...pts[0]) > Math.hypot(...pts.at(-1))) {
+      pts = [...pts].reverse()
+      widths = [...widths].reverse()
+    }
     const cum = [0]
     for (let k = 1; k < pts.length; k++) cum.push(cum[k - 1] + Math.hypot(pts[k][0] - pts[k - 1][0], pts[k][1] - pts[k - 1][1]))
-    const at3 = (p) => [p[0], p[1], groundZ(p[0], p[1]) + 4]
     const base = P.length / 3
     pts.forEach((p, k) => {
-      const prev = at3(pts[Math.max(0, k - 1)])
-      const next = at3(pts[Math.min(pts.length - 1, k + 1)])
+      const [a, b] = [pts[Math.max(0, k - 1)], pts[Math.min(pts.length - 1, k + 1)]]
+      const len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1
+      const half = widths[k] / 2
+      const [nx, ny] = [(-(b[1] - a[1]) / len) * half, ((b[0] - a[0]) / len) * half]
+      const z = groundZ(p[0], p[1]) + 3
       for (const s of [-1, 1]) {
-        P.push(...at3(p))
-        A.push(...prev)
-        B.push(...next)
+        P.push(p[0], p[1], z)
+        off.push(nx * s, ny * s, 0)
         side.push(s)
-        dist.push(cum[k])
+        along.push(cum[k] / cum.at(-1))
         corr.push(i)
       }
     })
@@ -269,21 +273,21 @@ export function createCorridors(corridors) {
   })
   const g = new THREE.BufferGeometry()
   g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3))
-  g.setAttribute('aPrev', new THREE.Float32BufferAttribute(A, 3))
-  g.setAttribute('aNext', new THREE.Float32BufferAttribute(B, 3))
+  g.setAttribute('aOff', new THREE.Float32BufferAttribute(off, 3))
   g.setAttribute('aSide', new THREE.Float32BufferAttribute(side, 1))
-  g.setAttribute('aDist', new THREE.Float32BufferAttribute(dist, 1))
+  g.setAttribute('aAlong', new THREE.Float32BufferAttribute(along, 1))
   g.setAttribute('aCorr', new THREE.Float32BufferAttribute(corr, 1))
   g.setIndex(idx)
 
   const on = [0, 0, 0, 0]
   const target = [0, 0, 0, 0]
   const colors = [0, 1, 2, 3].map((i) => new THREE.Color(corridors[i]?.color ?? '#ffffff'))
-  const layer = (glow, width, opacity) => {
+  const layer = (glow, spread, minPx, opacity) => {
     const mat = new THREE.ShaderMaterial({
       uniforms: {
         uViewport: { value: new THREE.Vector2(1, 1) },
-        uWidth: { value: 1 },
+        uMinPx: { value: 1 },
+        uSpread: { value: spread },
         uOn: { value: on },
         uColors: { value: colors },
         uGlow: { value: glow ? 1 : 0 },
@@ -298,12 +302,11 @@ export function createCorridors(corridors) {
     })
     const mesh = new THREE.Mesh(g, mat)
     mesh.frustumCulled = false
-    mesh.userData.width = curve(width)
+    mesh.userData.minPx = curve(minPx)
     return mesh
   }
-  // broader than a drive's line: the roads read as roads, the drives over them
-  // (close in, over the reserve, they keep slimmer: the roads there lie right by the towers)
-  const layers = [layer(true, [11, 22, 13, 30, 14, 36, 17, 44], 0.5), layer(false, [11, 5, 13, 7.5, 14, 9, 17, 11], 0.95)]
+  // a soft glow round each road, and the road itself, filled; far off, at least a few pixels across
+  const layers = [layer(true, 2.2, [11, 16, 13, 22, 15, 28], 0.45), layer(false, 1, [11, 5, 13, 7, 15, 8], 0.9)]
   const group = new THREE.Group()
   layers.forEach((m, k) => {
     m.renderOrder = 8 + k
@@ -328,7 +331,7 @@ export function createCorridors(corridors) {
       group.visible = any
       if (!any) return
       for (const m of layers) {
-        m.material.uniforms.uWidth.value = m.userData.width(zoom)
+        m.material.uniforms.uMinPx.value = m.userData.minPx(zoom)
         m.material.uniforms.uViewport.value.set(width, height)
         m.material.uniforms.uTime.value = time
       }

@@ -52,9 +52,32 @@ function Film({ onDone }) {
       // a torn-down film (React's dev double-run) must not send the visitor on
       let live = true
 
+      // The logo draws itself where Home's name rests, in the sky clear of the towers (the client, Dec
+      // 2026), a little wider than the name and centred on it; its glow follows. Home has the name in
+      // place from the start, under the film; until it does (or with no room on screen for it), the
+      // logo stays in the middle.
+      const aspect = svg.viewBox.baseVal.width / svg.viewBox.baseVal.height
+      const place = () => {
+        const r = document.querySelector('[data-home-lockup]')?.getBoundingClientRect()
+        if (!r?.width || r.top < 0 || r.bottom > innerHeight) return
+        const w = Math.min(r.width * 1.15, r.height * aspect * 0.7, innerWidth * 0.84)
+        const [cx, cy] = [r.left + r.width / 2, r.top + r.height / 2]
+        gsap.set(logo.current, { position: 'absolute', left: cx - w / 2, top: cy - w / aspect / 2, width: w })
+        gsap.set(root.current, { '--gx': `${(cx / innerWidth) * 100}%`, '--gy': `${(cy / innerHeight) * 100}%` })
+      }
       // the logo is drawn as a fine outline, about a pixel wide whatever its size, before it fills
-      const perPixel = svg.viewBox.baseVal.width / svg.getBoundingClientRect().width
-      gsap.set(parts, { attr: { stroke: 'currentColor', 'stroke-width': 1.1 * perPixel }, fillOpacity: 0 })
+      const outline = () => gsap.set(parts, { attr: { stroke: 'currentColor', 'stroke-width': (1.1 * svg.viewBox.baseVal.width) / svg.getBoundingClientRect().width } })
+      place()
+      gsap.set(parts, { fillOpacity: 0 })
+      outline()
+      // (Home settles its name once the display face is in, and on a turn of the screen)
+      const replace = () => {
+        if (leaving) return
+        place()
+        outline()
+      }
+      document.fonts?.ready.then(() => live && replace())
+      window.addEventListener('resize', replace)
 
       // positions are seconds into the film
       const tl = gsap.timeline({ paused: true })
@@ -126,6 +149,7 @@ function Film({ onDone }) {
       const start = contextSafe(() => {
         if (started) return
         started = true
+        replace()
         setBegun(true)
         v.muted = true
         // a phone saving power refuses even silent play: on to Home. A play cut short by a pause
@@ -160,6 +184,7 @@ function Film({ onDone }) {
         document.removeEventListener('fullscreenchange', onScreen)
         document.removeEventListener('webkitfullscreenchange', onScreen)
         window.removeEventListener('keydown', onKey)
+        window.removeEventListener('resize', replace)
         v.removeEventListener('ended', end)
         v.removeEventListener('error', fail)
         v.pause()
@@ -177,17 +202,18 @@ function Film({ onDone }) {
       <div data-veil className="absolute inset-0 bg-forest-950 opacity-0" />
       <div data-shade className="home-shade absolute inset-0 opacity-0" />
       {/* a soft shade behind the logo keeps its finer letters clear of the bright sky */}
-      <div data-glow className="absolute inset-0 bg-[radial-gradient(ellipse_42%_36%_at_50%_47%,rgb(13_35_29/0.5),transparent)] opacity-0 lg:bg-[radial-gradient(ellipse_36%_40%_at_22%_47%,rgb(13_35_29/0.55),transparent)]" />
+      <div data-glow className="absolute inset-0 bg-[radial-gradient(ellipse_36%_34%_at_var(--gx,50%)_var(--gy,47%),rgb(13_35_29/0.55),transparent)] opacity-0" />
 
-      {/* on a wide screen the logo draws itself on the left, over the trees, where Home's name rests and
-          its mark lands, never over the towers the film ends on (the team, Dec 2026) */}
-      <div className="absolute inset-0 grid place-items-center px-6 pb-[4vh] lg:justify-items-start lg:pl-[max(var(--gutter),5vw)]">
+      {/* the logo draws itself where Home's name rests and its mark lands, in the sky, never over the
+          towers the film ends on (the team, Dec 2026): placed from Home's name (above), else here in
+          the middle */}
+      <div className="absolute inset-0 grid place-items-center px-6 pb-[4vh]">
         <span
           ref={logo}
           data-brand
           role="img"
           aria-label="Urban Reserve, Naturally Elevated Living"
-          className="block w-[min(84vw,26rem)] text-gold-lit [filter:drop-shadow(0_6px_30px_rgb(0_0_0/0.45))] lg:w-[min(34vw,52vh)]"
+          className="block w-[min(84vw,26rem)] text-gold-lit [filter:drop-shadow(0_6px_30px_rgb(0_0_0/0.45))]"
           dangerouslySetInnerHTML={{ __html: logoSvg }}
         />
       </div>

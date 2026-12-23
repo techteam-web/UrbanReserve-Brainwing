@@ -15,10 +15,14 @@ export const PLOT = [
 ]
 
 // The building (public/models/urban.glb) as measured by scripts/building.mjs: its podium's outline,
-// each tower's centre and west and east ends, and its height.
+// each tower's centre and west and east ends, and its height. On the map the towers stand taller than
+// the model has them (the client, Dec 2026: up to where the name above them was), stretched upward
+// from the podium's deck by STRETCH as the scene builds them (facade.js), the model itself as it is;
+// TOWER_H is their height on the map, and the name rides that far above them as it did.
 export const PODIUM = BUILDING.podium
 export const TOWERS = BUILDING.towers
-export const TOWER_H = BUILDING.height
+export const STRETCH = 1.85
+export const TOWER_H = BUILDING.deck + (BUILDING.height - BUILDING.deck) * STRETCH
 
 // The building as plain solids, each an outline (plan metres) raised from the ground to `top`: what
 // is drawn over the scene (the clouds and their shadows) must not show through it.

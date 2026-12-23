@@ -40,18 +40,20 @@ export const INTRO = {
 export const LANDING = {
   image: img('building-day'),
   size: [4800, 2700],
-  // the open sky in the picture, as fractions of it, where the name settles after its entrance clear
-  // of the towers. The sky on the left, between the big tree and the towers, sets its size wherever the
-  // name keeps nearly half its size there (the client's choice, Nov 2026), and `centre` then sets it
-  // over the trees on the left, its middle at that point of the screen (as fractions of it), with a
-  // shade from the left behind it (the client's sketch, 1 Dec 2026); elsewhere it takes the patch that
-  // keeps it largest: the strip by the towers, or the top right. `v` is where in the patch it sits,
-  // from its top (0) to its foot (1).
+  // the open sky in the picture, as fractions of it, where the name rests, clear of the towers and the
+  // trees, in the sky (the client, 22 Dec 2026): the sky on the left, between the big tree and the
+  // towers, wherever the name keeps nearly half its size there (the client's choice, Nov 2026);
+  // elsewhere the patch that keeps it largest: the strip by the towers, or the top right. `v` is where
+  // in the patch it sits, from its top (0) to its foot (1). (`centre` would instead set it over the
+  // trees on the left, its middle at that point of the screen, with a shade behind it.)
   sky: [
-    { x0: 0.315, y0: 0.15, x1: 0.56, y1: 0.45, v: 0.45, first: 0.42, centre: [0.178, 0.51] },
+    { x0: 0.315, y0: 0.15, x1: 0.56, y1: 0.45, v: 0.45, first: 0.42 },
     // the strip just left of the towers, under the tree's top leaves (the sky left on a tablet held upright)
     { x0: 0.45, y0: 0.18, x1: 0.565, y1: 0.6, v: 0.3 },
     { x0: 0.775, y0: 0.03, x1: 1, y1: 0.6, v: 0.2 },
+    // where none of the sky is big enough (a phone held upright, the towers filling it): low over the
+    // trees at the foot, clear of the towers
+    { x0: 0, y0: 0.75, x1: 1, y1: 0.97, v: 0.3, last: true },
   ],
 }
 
@@ -70,7 +72,7 @@ export const OVERVIEW = {
     stats: [
       { value: '40', label: 'Storeys' },
       { value: '2', label: 'Towers' },
-      { value: '50', label: 'Amenities' },
+      { value: '50+', label: 'Amenities' },
       { value: '6', label: 'Apartments · 6 lifts' },
       { value: '448', label: 'Car parks · 1 per flat' },
     ],
@@ -109,7 +111,7 @@ export const OVERVIEW = {
   // team, Dec 2026; they were on one page together before): their thoughts as sent, the spelling put right
   partners: [
     {
-      eyebrow: 'Strategic partner',
+      eyebrow: 'Strategic partner from KHPL',
       name: 'Ajitesh Vishwakarma',
       role: 'Product Strategy, Planning & Marketing · KHPL',
       image: img('team-ajitesh-vishwakarma'),
@@ -117,7 +119,7 @@ export const OVERVIEW = {
       message: ['Through these 9 years of working, I’ve learned how essential it is to clearly understand the importance of consistent company growth, deploying strategies to ensure a smooth process.'],
     },
     {
-      eyebrow: 'Strategic partner',
+      eyebrow: 'Strategic partner from KHPL',
       name: 'Jitendra Vishwakarma',
       role: 'Sales Strategy & Planning · KHPL',
       image: img('team-jitendra-vishwakarma'),
@@ -162,7 +164,6 @@ export const OVERVIEW = {
     image: img('r-pavilion'),
   },
   building: {
-    title: ['Building', 'View'],
     views: [
       // the project's own renders, landscape (sent 21 Dec 2026): across the whole screen
       { id: 'day', label: 'Day', image: img('tower-day') },
@@ -207,13 +208,17 @@ export const PLAN_UP = (177 * Math.PI) / 180
 
 // The way a home looks out, as the panorama viewer's `facing`.
 export const facingOf = ({ faces }) => ({ group: 'towers', angle: PLAN_UP + (faces * Math.PI) / 180 })
+// Every view tilted up a little from where it was framed (the client, Dec 2026: the camera a touch
+// higher), in radians of pitch (a pitch over 0 looks below the horizon): the still views below, and
+// the Views section's own scenes where they open.
+export const VIEW_LIFT = 0.28
 // How a home's view is framed where it is shown as a still picture ("View from this home"): a little
 // below the horizon, and wide.
-export const VIEW_LOOK = { pitch: 0.2, fov: 1.35 }
+export const VIEW_LOOK = { pitch: 0.2 - VIEW_LIFT, fov: 1.35 }
 // and where two or three views are compared: tilted up nearer the horizon and a little narrower, so
 // they show the buildings and the skyline round the home more than the ground below it (the client,
 // Dec 2026)
-export const COMPARE_LOOK = { pitch: 0.05, fov: 1.2 }
+export const COMPARE_LOOK = { pitch: 0.05 - VIEW_LIFT, fov: 1.2 }
 
 // A home's rooms: [name, size], with sizes as its drawing prints them and the largest of a kind first.
 const ROOMS_3BHK = [
@@ -305,6 +310,11 @@ export const ROOM_ORDER = [
  * looks out midway between its two.
  */
 const unitPlan = (n) => `/floorplans/units/${n}.webp`
+// How each home's own drawing is turned from the typical floor's: a way that is d° (clockwise from the
+// top) on the floor is d + PLAN_TURN° on the home's drawing. Flats 1 and 2 (and their jodi) are drawn
+// as the floor is; the wings' homes are stood square, their entrances at the top. A home's `planFaces`
+// is the way it looks out on its own drawing.
+const PLAN_TURN = { 1: 0, 2: 0, 3: 45, 4: 45, 5: -45, 6: -45 }
 export const UNITS = [
   { id: '1', label: 'Flat 1', type: '3 BHK', flats: [1], plan: unitPlan('flat-1'), aspect: 2756 / 2138, rooms: ROOMS_3BHK },
   { id: '2', label: 'Flat 2', type: '3 BHK', flats: [2], plan: unitPlan('flat-2'), aspect: 2286 / 1772, rooms: ROOMS_3BHK },
@@ -316,12 +326,10 @@ export const UNITS = [
   { id: '1-2', label: 'Jodi 1 + 2', type: 'Jodi', about: '6 BHK + study', bhk: 6, flats: [1, 2], plan: unitPlan('jodi-1-2'), aspect: 3604 / 1507, rooms: ROOMS_JODI_12 },
   { id: '3-4', label: 'Jodi 3 + 4', type: 'Jodi', about: '4 bedrooms + study', flats: [3, 4], plan: unitPlan('jodi-3-4'), aspect: 3604 / 1521, rooms: ROOMS_JODI_34 },
   { id: '5-6', label: 'Jodi 5 + 6', type: 'Jodi', about: '4 bedrooms + study', flats: [5, 6], plan: unitPlan('jodi-5-6'), aspect: 3604 / 1521, rooms: ROOMS_JODI_34 },
-].map((u) => ({
-  about: u.type,
-  ...u,
-  short: u.id.replace('-', '+'),
-  faces: u.flats.reduce((sum, id) => sum + FLATS.find((f) => f.id === id).faces, 0) / u.flats.length,
-}))
+].map((u) => {
+  const faces = u.flats.reduce((sum, id) => sum + FLATS.find((f) => f.id === id).faces, 0) / u.flats.length
+  return { about: u.type, ...u, short: u.id.replace('-', '+'), faces, planFaces: faces + PLAN_TURN[u.flats[0]] }
+})
 
 /*
  * What the unit finder sorts the homes by, all read off their rooms: the bedrooms (a jodi adds a
@@ -402,7 +410,7 @@ export const AMENITY_LEVELS = [
       // the pool on the plan opens the new pool render (15 Dec 2026), which took the infinity pool's place
       { image: img('r-pool-deck'), label: 'Pool deck', at: [48.1, 23.7] },
       { image: img('r-kids'), label: 'Children’s play area' },
-      { image: img('r-court'), label: 'Pickle-ball court' },
+      { image: img('r-multipurpose-court'), label: 'Multipurpose court' },
       { image: img('r-podium-view'), label: 'The podium from a home' },
     ],
     list: [
@@ -430,10 +438,10 @@ export const AMENITY_LEVELS = [
       { image: img('r-games'), label: 'Games room' },
       { image: img('r-pool-deck'), label: 'Swimming pool & kids’ pool' },
       { image: img('r-kids'), label: 'Children’s play area' },
-      { image: img('r-court'), label: 'Pickle-ball court' },
+      { image: img('r-multipurpose-court'), label: 'Multipurpose court' },
     ],
     groups: [
-      { title: 'Sports & Leisure', items: ['Pickle-ball court', 'Cycling track', 'Pool tables', 'Table tennis', 'Badminton court', 'Skating track', 'Board games', 'Golf simulator'] },
+      { title: 'Sports & Leisure', items: ['Multipurpose court', 'Cycling track', 'Pool tables', 'Table tennis', 'Badminton court', 'Skating track', 'Board games', 'Golf simulator'] },
       { title: 'Health & Wellness', items: ['Meditation & yoga zone', 'Walking & jogging track', 'Gymnasium', 'Jacuzzi', 'Steam'] },
       {
         title: 'Entertainment & Rejuvenation',
@@ -445,7 +453,7 @@ export const AMENITY_LEVELS = [
 
 // The Amenities slideshow: every render once, each with its level, the ones sent on 17 Nov 2026
 // first (the gate, the pool deck, the children's play area, the court, the podium from a home)
-const NEWEST = ['r-gate', 'r-pool-deck', 'r-kids', 'r-court', 'r-podium-view'].map(img)
+const NEWEST = ['r-gate', 'r-pool-deck', 'r-kids', 'r-multipurpose-court', 'r-podium-view'].map(img)
 export const AMENITY_RENDERS = (() => {
   const seen = new Set()
   const all = AMENITY_LEVELS.filter((l) => l.plan)
@@ -524,31 +532,27 @@ export const LOCATION = {
     // for the client to confirm.
     { mins: 45, places: [{ name: 'Mumbai Airport (T2)', type: 'airport', at: gmaps('19.0989, 72.8742') }] },
   ],
-  // The roads and the metro line the Connectivity view lights, each in a colour of its own with a pulse
-  // running along it, as Rivali's map does its roads: drawn along the roads themselves (the routes
-  // script follows each through `via`, [lng, lat]s), and tied to the place that stands for it.
+  // The roads the map lights, each in a colour of its own with a pulse running along it, as Rivali's
+  // map does its roads: drawn along the roads themselves (the routes script follows each through `via`,
+  // [lng, lat]s), filled across their whole width, both carriageways (`lane`, a carriageway's width in
+  // metres), and tied to the place that stands for it. Just the two (the client, Dec 2026): the
+  // highway in a crimson red (clear of the drives' orange), Mira Bhayandar Road in blue.
   corridors: [
     {
       name: 'Western Express Highway',
       place: 'Western Express Highway',
-      color: '#f6b73c',
+      color: '#e5293f',
+      lane: 15,
       // from Dahisar, past Dahisar Check Naka and Kashimira, to Fountain Hotel
       via: ['19.25346, 72.86871', '19.25781, 72.87186', '19.27266, 72.88303', '19.28471, 72.90432'].map(gmaps),
     },
     {
       name: 'Mira Bhayandar Road',
       place: 'Mira Bhayandar Road',
-      color: '#41b7ff',
+      color: '#2f9bff',
+      lane: 10,
       // from the highway at Kashigaon, past Silver Park and the reserve, to Golden Nest Circle
       via: ['19.27214, 72.88263', '19.28201, 72.87395', '19.28414, 72.87149', '19.29192, 72.86191', '19.29561, 72.85810'].map(gmaps),
-    },
-    {
-      name: 'Metro Line 9',
-      place: 'Sai Baba Metro',
-      // (the line's own red)
-      color: '#ff4d5a',
-      // Dahisar East to Sai Baba Nagar, over the highway and Mira Bhayandar Road, by Miragaon and Kashigaon
-      via: ['19.25722, 72.86618', '19.25781, 72.87186', '19.27101, 72.88070', '19.27767, 72.88024', '19.28466420001099, 72.87074632068556'].map(gmaps),
     },
   ],
 }
@@ -560,6 +564,11 @@ export const LOCATION = {
  * (riffData.pdf), Urban Grandeur's its road-side day view; the photographs are the towers as built.
  * Each picture is shown whole; `note` is a fact set over one of them.
  */
+// each tower's occupation certificate, as the team sent them (Nilesh, Dec 2026), on both its pictures
+const OC = {
+  nest: ['OC received 26th April 2024', '15 months before the RERA date'],
+  grandeur: ['OC received 1st April 2026', '18 months before the RERA date'],
+}
 export const SPEC_PAGES = [
   {
     id: 'promised',
@@ -567,8 +576,8 @@ export const SPEC_PAGES = [
     title: 'What we promised',
     kind: 'Artist’s impression',
     shots: [
-      { name: 'Urban Nest', image: img('spec-urban-nest-render') },
-      { name: 'Urban Grandeur', image: img('spec-urban-grandeur-render') },
+      { name: 'Urban Nest', image: img('spec-urban-nest-render'), aspect: 1800 / 2025, note: OC.nest },
+      { name: 'Urban Grandeur', image: img('spec-urban-grandeur-render'), aspect: 1, note: OC.grandeur },
     ],
   },
   {
@@ -577,9 +586,8 @@ export const SPEC_PAGES = [
     title: 'What we delivered',
     kind: 'As built',
     shots: [
-      { name: 'Urban Nest', image: img('spec-urban-nest-built') },
-      // (Nilesh, 18 Dec 2026)
-      { name: 'Urban Grandeur', image: img('spec-urban-grandeur-built'), note: ['OC received 1st April 2026', '18 months before the RERA date'] },
+      { name: 'Urban Nest', image: img('spec-urban-nest-built'), aspect: 1650 / 2200, note: OC.nest },
+      { name: 'Urban Grandeur', image: img('spec-urban-grandeur-built'), aspect: 1364 / 2200, note: OC.grandeur },
     ],
   },
 ]

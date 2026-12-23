@@ -11,17 +11,20 @@ import { HomeView } from './FloorPlan'
 
 const TOWER = TOWERS.find((t) => t.id === ON_SALE)
 const FLOORS = Array.from({ length: FLOOR_RANGE.max - FLOOR_RANGE.min + 1 }, (_, i) => FLOOR_RANGE.max - i)
+// (the lowest first, as the view's floor switch takes them)
+const UP = [...FLOORS].reverse()
 
 // Over each balcony and deck on the drawing, a point that opens the view from it: it asks the floor
 // first (the team, Dec 2026: "click the deck, pick the floor, and see the view"). It takes a tap a
 // little way round it too; on hover it deepens and rings rather than growing (an icon scaled inside the
 // zoomed drawing shifted as it went, then snapped back).
 function ViewSpots({ unit, onAsk }) {
+  // (which balcony, for the view to mark it on the drawing)
   const spots = (areasOf(unit).balcony ?? []).map(([x, y, w, h]) => [x + w / 2, y + h / 2])
   return spots.map(([x, y], i) => (
     <button
       key={i}
-      onClick={onAsk}
+      onClick={() => onAsk(i)}
       aria-label="See the view from here"
       title="See the view from here"
       className="group/spot absolute grid size-16 -translate-1/2 place-items-center rounded-full [scale:calc(1/var(--zs,1))]"
@@ -84,6 +87,8 @@ export default function PlanSheet({ unit, picked = false, canPick = true, onPick
   // first; `asking` opens on that question
   const [ask, setAsk] = useState(asking)
   const [seen, setSeen] = useState(null)
+  // the balcony the view was asked from (none from the button: the drawing marks the largest)
+  const [spot, setSpot] = useState(undefined)
   const close = useEffectEvent(() => (seen ? setSeen(null) : ask ? setAsk(false) : onClose()))
 
   // opacity only (not autoAlpha), as a hidden close button couldn't take the focus as it opens
@@ -138,7 +143,15 @@ export default function PlanSheet({ unit, picked = false, canPick = true, onPick
       >
         <div className="relative bg-white">
           <ZoomPan key={unit.id} src={unit.plan} alt={`${unit.label}, ${configOf(unit).label}, floor plan`} aspect={unit.aspect} className="absolute inset-0">
-            {views && <ViewSpots unit={unit} onAsk={() => setAsk(true)} />}
+            {views && (
+              <ViewSpots
+                unit={unit}
+                onAsk={(i) => {
+                  setSpot(i)
+                  setAsk(true)
+                }}
+              />
+            )}
           </ZoomPan>
         </div>
 
@@ -177,7 +190,14 @@ export default function PlanSheet({ unit, picked = false, canPick = true, onPick
           </div>
 
           {views && (
-            <Pill tone="solid" onClick={() => setAsk(true)} className="mt-[2vh] w-full shrink-0">
+            <Pill
+              tone="solid"
+              onClick={() => {
+                setSpot(undefined)
+                setAsk(true)
+              }}
+              className="mt-[2vh] w-full shrink-0"
+            >
               <Icon name="turn" className="size-4" />
               View from this home
             </Pill>
@@ -201,7 +221,7 @@ export default function PlanSheet({ unit, picked = false, canPick = true, onPick
       </div>
       {seen && (
         <div className="absolute inset-0 z-50" onClick={(e) => e.stopPropagation()}>
-          <HomeView tower={TOWER} floor={{ n: seen }} unit={unit} onClose={() => setSeen(null)} />
+          <HomeView tower={TOWER} floor={{ n: seen }} unit={unit} plan radar spot={spot} floors={UP} onFloor={setSeen} onClose={() => setSeen(null)} />
         </div>
       )}
     </div>

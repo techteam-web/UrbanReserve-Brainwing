@@ -3,7 +3,6 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { KTX2Loader } from 'three/examples/jsm/loaders/KTX2Loader.js'
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 import { SUN } from '../light'
-import { groundZ } from './ground'
 
 /*
  * The Location map: one 3D model of the 25 km square round the reserve, and round it a lighter ring
@@ -245,11 +244,11 @@ export async function loadMapSurely(gl, { tries = 4, gone = () => false, ...opti
 
 /**
  * Loads the map onto `gl` (the stage's context: it picks the texture formats the GPU takes).
- * `onProgress(fraction)` follows the download; `quality` 'tv' takes the smaller textures. Resolves to { group, sky, leafy, update, setNight }:
- * `leafy` are the trees within `leafy` m of the reserve, for leafy models to stand in for (the
- * model's own simple crowns there are put away): each { at: [x, y], z, h, rot, kind }.
+ * `onProgress(fraction)` follows the download; `quality` 'tv' takes the smaller textures. Resolves to { group, sky, tree, update, setNight }:
+ * `tree` is the map's own round tree, for the reserve's plot (see the reserve's plantForest). Every
+ * tree about the reserve is the map's own, round and light (the client, Dec 2026: no leafy models).
  */
-export async function loadMap(gl, { onProgress, leafy: leafyRadius = 0, quality = 'high', attempt = 0 } = {}) {
+export async function loadMap(gl, { onProgress, quality = 'high', attempt = 0 } = {}) {
   const ktx = new KTX2Loader().setTranscoderPath('/basis/')
   ktx.detectSupport({ extensions: { has: (n) => Boolean(gl.getExtension(n)), get: (n) => gl.getExtension(n) } })
   const gltf = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
@@ -320,38 +319,21 @@ export async function loadMap(gl, { onProgress, leafy: leafyRadius = 0, quality 
   // the ground under the water, the water a touch above it: water first in depth ties
   for (const name of ['Water', 'Water_Outer']) group.getObjectByName(name)?.traverse((o) => o.isMesh && (o.renderOrder = 1))
 
-  // the nearest trees, handed over for leafy models (their crowns' tops give each tree's height)
-  const leafy = []
-  if (leafyRadius > 0) {
-    group.updateMatrixWorld(true)
-    const m4 = new THREE.Matrix4()
-    const p = new THREE.Vector3()
-    const q = new THREE.Quaternion()
-    const sc = new THREE.Vector3()
-    // (put away where it stood, at no size: so its tile's bounds, for the culling, stay its own)
-    const gone = new THREE.Matrix4()
-    const none = new THREE.Vector3(0, 0, 0)
-    group.traverse((o) => {
-      if (!o.isInstancedMesh || !o.name.startsWith('Trees')) return
-      const trunk = o.name.includes('Trunks')
-      for (let i = 0; i < o.count; i++) {
-        o.getMatrixAt(i, m4)
-        m4.premultiply(o.matrixWorld).decompose(p, q, sc)
-        if (Math.hypot(p.x, p.y) > leafyRadius) continue
-        o.getMatrixAt(i, gone)
-        o.setMatrixAt(i, gone.scale(none))
-        if (trunk) continue
-        const z = groundZ(p.x, p.y)
-        // (a round crown's height scale reaches from its centre to its top; a cone's from its base)
-        const top = p.z + sc.y
-        const r = Math.sin(p.x * 12.9898 + p.y * 78.233) * 43758.5453
-        const u = r - Math.floor(r)
-        leafy.push({ at: [p.x, p.y], z, h: Math.max(6, top - z) * 1.3, rot: u * Math.PI * 2, kind: Math.floor(u * 7) % 3 })
-      }
-      o.instanceMatrix.needsUpdate = true
-      o.computeBoundingSphere()
-    })
+  // the map's own round tree, its crown and its trunk, for the reserve's plot to be planted with (z up,
+  // a unit across), each with a run of the colours the map gives them
+  const tree = {}
+  const sample = (o) => {
+    const colors = []
+    const c = new THREE.Color()
+    const n = o.instanceColor ? Math.min(o.count, 48) : 0
+    for (let i = 0; i < n; i++) colors.push(o.getColorAt(Math.floor((i * o.count) / n), c).clone())
+    return { geometry: o.geometry.clone().rotateX(Math.PI / 2), material: o.material, colors }
   }
+  group.traverse((o) => {
+    if (!o.isInstancedMesh || !o.count) return
+    if (!tree.crown && o.name.startsWith('Trees_Crowns_Round')) tree.crown = sample(o)
+    if (!tree.trunk && o.name.startsWith('Trees_Trunks')) tree.trunk = sample(o)
+  })
 
   const sky = new THREE.Mesh(
     new THREE.SphereGeometry(40000, 32, 16),
@@ -363,7 +345,7 @@ export async function loadMap(gl, { onProgress, leafy: leafyRadius = 0, quality 
   return {
     group,
     sky,
-    leafy,
+    tree: tree.crown && tree.trunk ? tree : null,
     update(eye, time) {
       sky.position.copy(eye)
       water.uniforms.uTime.value = time
