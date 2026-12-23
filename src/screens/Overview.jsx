@@ -86,12 +86,12 @@ function Message({ m, flip = false }) {
 
       <div className={`safe pane relative flex h-full flex-col justify-center-safe [@media(max-height:32rem)]:pb-[calc(var(--chrome-bot)+var(--watermark-h)+0.5rem)] ${flip ? 'landscape:items-start landscape:pr-[calc(var(--pw)+clamp(2rem,5vw,6rem))]' : 'landscape:items-end landscape:pl-[calc(var(--pw)+clamp(2rem,5vw,6rem))]'}`}>
         {/* upright: first, in the flow, a band across the screen with the face in it */}
-        <figure data-in className="-mx-(--gutter) mb-[4vh] h-[38vh] shrink-0 landscape:hidden">
+        <figure data-in className="-mx-(--gutter) mb-[4vh] h-[32vh] shrink-0 landscape:hidden">
           <img src={m.image} alt="" className="size-full object-cover object-[50%_25%]" />
         </figure>
-        <div className={`max-w-[36rem] ${flip ? '' : 'landscape:text-right'}`}>
-          <p data-in className="label text-gold-deep [@media(max-height:32rem)]:hidden">{m.eyebrow}</p>
-          <div className="mt-[3vh] space-y-[1.8vh] text-[clamp(0.84rem,1.8vh,1.08rem)] leading-[1.8] text-forest-900/80 [@media(max-height:32rem)]:mt-0 [@media(max-height:32rem)]:space-y-1.5 [@media(max-height:32rem)]:text-[0.8rem] [@media(max-height:32rem)]:leading-snug">
+        <div className={`max-w-[44rem] ${flip ? '' : 'landscape:text-right'}`}>
+          <p data-in className="label text-[clamp(0.7rem,1.55vh,0.95rem)] tracking-[0.18em] text-gold-deep [@media(max-height:32rem)]:hidden">{m.eyebrow}</p>
+          <div className="mt-[3vh] space-y-[2vh] text-[clamp(1rem,min(2.35vh,2.1vw),1.4rem)] leading-[1.65] font-normal text-pretty text-forest-900/90 [@media(max-height:32rem)]:mt-0 [@media(max-height:32rem)]:space-y-1.5 [@media(max-height:32rem)]:text-[0.8rem] [@media(max-height:32rem)]:leading-snug">
             {/* a phone on its side keeps the first two, so the signature stays in sight */}
             {m.message.map((t, i) => (
               <p key={t.slice(0, 24)} data-in className={i > 1 ? '[@media(max-height:32rem)]:hidden' : ''}>
@@ -100,8 +100,8 @@ function Message({ m, flip = false }) {
             ))}
           </div>
           <div data-in className="mt-[5vh] [@media(max-height:32rem)]:mt-3">
-            <p className="font-display text-[clamp(1.6rem,4vh,2.8rem)] italic leading-none text-forest-800">{m.name}</p>
-            <p className="label mt-[1.2vh] text-forest-900/55">{m.role}</p>
+            <p className="font-display text-[clamp(1.9rem,5vh,3.4rem)] italic leading-none text-forest-800">{m.name}</p>
+            <p className="label mt-[1.4vh] text-[clamp(0.68rem,1.5vh,0.9rem)] tracking-[0.16em] text-forest-900/70">{m.role}</p>
           </div>
         </div>
       </div>
@@ -124,9 +124,9 @@ function Vision() {
   return (
     <div className="absolute inset-0 bg-forest-950 text-ivory">
       <img data-kb src={v.image} alt="The two staggered towers of Urban Reserve over their forest" className="absolute inset-0 h-full w-full object-cover object-[64%_50%] will-change-transform" />
-      <div className="absolute inset-0 bg-linear-to-t from-forest-950/90 via-forest-950/45 to-transparent landscape:bg-linear-to-r landscape:from-forest-950/85 landscape:via-forest-950/45 landscape:via-45% landscape:to-transparent landscape:to-70%" />
+      <div className="absolute inset-0 bg-linear-to-t from-forest-950/90 via-forest-950/45 to-transparent landscape:bg-linear-to-r landscape:from-forest-950/90 landscape:via-forest-950/65 landscape:via-40% landscape:to-transparent landscape:to-72%" />
       <div className="safe pane relative grid h-full grid-cols-[minmax(0,1fr)] content-end-safe pb-(--chrome-bot) landscape:[align-content:safe_center] lg:pl-[8vw]">
-        <div className="max-w-[36rem] landscape:max-w-[min(36rem,42vw)]">
+        <div className="max-w-[42rem] landscape:max-w-[min(42rem,46vw)]">
           <p data-in className="label text-gold-lit [@media(max-height:32rem)]:hidden">{v.eyebrow}</p>
           <h2 data-in className="display mt-[1.4vh] text-[clamp(1.6rem,min(6vh,8.6vw),4.6rem)] font-normal leading-[1.02] [text-shadow:0_2px_30px_rgb(0_0_0/0.35)]">
             {v.title.map((t) => (
@@ -135,10 +135,10 @@ function Vision() {
               </span>
             ))}
           </h2>
-          <p data-in className="display mt-[1.6vh] text-[clamp(1.05rem,2.7vh,1.9rem)] text-balance text-gold-lit">
+          <p data-in className="display mt-[1.6vh] text-[clamp(1.2rem,3.2vh,2.3rem)] text-balance text-gold-lit [@media(max-height:32rem)]:text-[1rem]">
             {v.line}
           </p>
-          <div className="mt-[3vh] space-y-[1.6vh] text-[clamp(0.82rem,1.75vh,1.05rem)] leading-relaxed text-ivory/80 [@media(max-height:32rem)]:mt-2">
+          <div className="mt-[3vh] space-y-[1.6vh] text-[clamp(1rem,min(2.3vh,2.2vw),1.35rem)] leading-[1.6] font-normal text-pretty text-ivory/95 [@media(max-height:32rem)]:text-[0.8rem] [@media(max-height:32rem)]:leading-snug [text-shadow:0_1px_12px_rgb(0_0_0/0.35)] [@media(max-height:32rem)]:mt-2">
             {v.body.map((b, i) => (
               <p key={b.slice(0, 24)} data-in className={i ? '' : '[@media(max-height:32rem)]:hidden'}>
                 {b}
@@ -159,16 +159,19 @@ function Landscape() {
       <img src={l.texture} alt="" className="absolute inset-0 h-full w-full object-cover opacity-40 mix-blend-soft-light" />
       <Botanical kind="star" seed={9} depth={12} className="bottom-0 right-[2%] w-[44%] text-forest-400/55" />
       <div className="safe pane relative grid h-full grid-cols-[minmax(0,1fr)] items-center gap-[4vh] [align-content:safe_center] landscape:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)] landscape:gap-[4vw] lg:pl-[8vw]">
-        <div className="max-w-[38rem]">
+        <div className="max-w-[44rem]">
           <h2 data-in className="display text-[clamp(1.6rem,min(6vh,8.6vw),4.6rem)] font-normal leading-[1.02]">
             {l.title.map((t) => (
               <span key={t} className="block">{t}</span>
             ))}
           </h2>
-          <p data-in className="display mt-[1.6vh] text-[clamp(1.05rem,2.7vh,1.9rem)] text-balance text-gold-lit">{l.line}</p>
-          <div className="mt-[3vh] space-y-[1.6vh] text-[clamp(0.82rem,1.75vh,1.05rem)] leading-relaxed text-ivory/80">
-            {l.body.map((b) => (
-              <p key={b.slice(0, 24)} data-in>{b}</p>
+          <p data-in className="display mt-[1.6vh] text-[clamp(1.2rem,3.2vh,2.3rem)] text-balance text-gold-lit [@media(max-height:32rem)]:text-[1rem]">{l.line}</p>
+          <div className="mt-[3vh] space-y-[1.6vh] text-[clamp(1rem,min(2.3vh,2.2vw),1.35rem)] leading-[1.6] font-normal text-pretty text-ivory/95 [@media(max-height:32rem)]:text-[0.8rem] [@media(max-height:32rem)]:leading-snug [text-shadow:0_1px_12px_rgb(0_0_0/0.35)]">
+            {/* (a phone on its side keeps the first) */}
+            {l.body.map((b, i) => (
+              <p key={b.slice(0, 24)} data-in className={i ? '[@media(max-height:32rem)]:hidden' : ''}>
+                {b}
+              </p>
             ))}
           </div>
         </div>
@@ -188,7 +191,7 @@ function Forest() {
       <img data-kb src={f.image} alt="A timber deck among the trees of the sculpted forest" className="absolute inset-0 h-full w-full object-cover will-change-transform" />
       <div className="absolute inset-0 bg-linear-to-t from-forest-950/95 via-forest-950/65 to-forest-950/10 landscape:bg-linear-to-r landscape:from-forest-950/90 landscape:via-forest-950/55 landscape:to-transparent" />
       <div className="safe pane relative grid h-full grid-cols-[minmax(0,1fr)] content-end-safe pb-(--chrome-bot) landscape:[align-content:safe_center] lg:pl-[8vw]">
-        <div className="max-w-[38rem]">
+        <div className="max-w-[44rem]">
           <h2 data-in className="display text-[clamp(1.6rem,min(6vh,8.6vw),4.6rem)] font-normal leading-[1.02]">
             {f.title.map((t) => (
               <span key={t} className="block">
@@ -196,10 +199,10 @@ function Forest() {
               </span>
             ))}
           </h2>
-          <p data-in className="display mt-[1.6vh] text-[clamp(1.05rem,2.7vh,1.9rem)] text-balance text-gold-lit">
+          <p data-in className="display mt-[1.6vh] text-[clamp(1.2rem,3.2vh,2.3rem)] text-balance text-gold-lit [@media(max-height:32rem)]:text-[1rem]">
             {f.line}
           </p>
-          <div className="mt-[3vh] space-y-[1.6vh] text-[clamp(0.82rem,1.75vh,1.05rem)] leading-relaxed text-ivory/80 [@media(max-height:32rem)]:mt-2">
+          <div className="mt-[3vh] space-y-[1.6vh] text-[clamp(1rem,min(2.3vh,2.2vw),1.35rem)] leading-[1.6] font-normal text-pretty text-ivory/95 [@media(max-height:32rem)]:text-[0.8rem] [@media(max-height:32rem)]:leading-snug [text-shadow:0_1px_12px_rgb(0_0_0/0.35)] [@media(max-height:32rem)]:mt-2">
             {f.body.map((b, i) => (
               <p key={b.slice(0, 24)} data-in className={i ? '' : '[@media(max-height:32rem)]:hidden'}>
                 {b}
@@ -213,10 +216,9 @@ function Forest() {
 }
 
 // The towers by day or by evening across the whole screen, as the other full-screen pages are, the
-// two cross-fading when the time of day is changed at the foot. On a landscape screen the picture is
-// held to its left side, so the towers stand right of the middle and the title, on the left over a
-// soft shade, keeps clear of them; on a portrait one the towers are in the middle and the title sits
-// low over the trees, above the time of day.
+// two cross-fading when the time of day is changed at the foot. No title over them (the client, Dec
+// 2026): the picture speaks for itself. On a landscape screen the picture is held to its left side, so
+// the towers stand right of the middle.
 function Building() {
   const b = OVERVIEW.building
   const ref = useRef(null)
@@ -239,21 +241,11 @@ function Building() {
           <img key={v.id} data-view={v.id} src={v.image} alt={`The two towers of Urban Reserve, ${v.label.toLowerCase()}`} className="invisible absolute inset-0 h-full w-full object-cover object-[47%_60%] landscape:object-[20%_60%]" />
         ))}
       </div>
-      <div className="absolute inset-0 landscape:bg-linear-to-r landscape:from-forest-950/65 landscape:via-forest-950/15 landscape:via-35% landscape:to-transparent landscape:to-55%" />
-      <div className="absolute inset-x-0 bottom-0 h-[24vh] bg-linear-to-t from-forest-950/55 to-transparent portrait:h-[40vh] portrait:from-forest-950/75" />
-      <div className="safe pane relative grid h-full grid-cols-[minmax(0,1fr)] content-end-safe pb-[calc(var(--dock-band)+4.5rem)] landscape:pb-(--chrome-bot) landscape:[align-content:safe_center] lg:pl-[8vw]">
-        <h2 data-in className="display text-[clamp(2rem,min(7vh,9vw),5.2rem)] font-normal leading-[1.02] [text-shadow:0_2px_30px_rgb(0_0_0/0.35)]">
-          {b.title.map((t) => (
-            <span key={t} className="block">
-              {t}
-            </span>
-          ))}
-        </h2>
-      </div>
+            <div className="absolute inset-x-0 bottom-0 h-[24vh] bg-linear-to-t from-forest-950/55 to-transparent portrait:h-[40vh] portrait:from-forest-950/75" />
       {/* the time of day, at the foot, above the dock. The pill itself fades in, not a box round it:
           an ancestor part-way faded walls the blur off from the picture behind it, so the frosting
           only snapped in once the fade had finished */}
-      <div className="absolute inset-x-0 bottom-[calc(var(--dock-band)+1rem)] flex justify-center">
+      <div className="absolute inset-x-0 bottom-[calc(var(--dock-band)+1rem)] flex justify-center max-sm:justify-start max-sm:px-(--gutter)">
         <div data-in role="group" aria-label="Time of day" className="flex gap-1 rounded-full border border-ivory/20 bg-forest-950/45 p-1 backdrop-blur-md">
           {b.views.map((v) => (
             <button
@@ -271,51 +263,82 @@ function Building() {
   )
 }
 
-// The arrival lobby: the render across the whole screen, a soft shade from the left (from the foot
-// on a portrait screen) and its plant drawn faintly over it, and the heading on the left in ivory.
+// The arrival lobby: the render across the whole screen, a soft shade from the foot and its plant
+// drawn faintly over it, and the heading low on the left in ivory.
 function Lobby() {
   const l = OVERVIEW.lobby
   return (
     <div className="absolute inset-0 bg-forest-950 text-ivory">
       <img data-fade src={l.image} alt="The arrival lobby" className="absolute inset-0 h-full w-full object-cover object-[50%_45%]" />
-      <div className="absolute inset-0 bg-linear-to-t from-forest-950/85 via-forest-950/30 to-transparent landscape:bg-linear-to-r landscape:from-forest-950/80 landscape:via-forest-950/35 landscape:to-transparent" />
+      <div className="absolute inset-x-0 bottom-0 h-[38vh] bg-linear-to-t from-forest-950/80 via-forest-950/35 to-transparent" />
       <Botanical kind="star" seed={4} depth={14} className="bottom-0 left-[-4vw] w-[min(60vw,62vh)] text-ivory/15" />
-      <div className="safe pane relative grid h-full grid-cols-[minmax(0,1fr)] content-end-safe pb-(--chrome-bot) landscape:[align-content:safe_center] lg:pl-[8vw]">
-        <h2 data-in className="display text-[clamp(2rem,min(7.5vh,10vw),5.6rem)] font-normal leading-[1.02] [text-shadow:0_2px_30px_rgb(0_0_0/0.35)]">
-          {l.title.map((t) => (
-            <span key={t} className="block">
-              {t}
-            </span>
-          ))}
-        </h2>
-      </div>
+      {/* the title low on the left, just above the dock (the client, Dec 2026), and smaller */}
+      <h2 data-in className="display absolute bottom-[calc(var(--dock-band)+0.75rem)] left-(--gutter) max-w-[calc(100%-2*var(--gutter)-17rem)] max-sm:max-w-[calc(100%-2*var(--gutter)-7rem)] text-[clamp(1.6rem,min(4.6vh,7vw),3.2rem)] font-normal leading-[1.05] [text-shadow:0_2px_30px_rgb(0_0_0/0.45)] lg:left-[calc(var(--gutter)+2vw)]">
+        {l.title.join(' ')}
+      </h2>
     </div>
   )
 }
 
+// (`light`: a paper page, which takes the controls in ink rather than ivory)
 const SLIDES = [
-  { id: 'living', label: 'Living', C: Breaker },
+  { id: 'living', label: 'Living', C: Breaker, light: true },
   { id: 'welcome', label: 'Welcome', C: Welcome },
   // the people behind it, one after the other: the architect, the landscape architect, the partners
-  { id: 'architect', label: 'Architect', C: Architect },
-  { id: 'landscape-architect', label: 'Landscape architect', C: LandscapeArchitect },
-  { id: 'partner-ajitesh', label: 'Ajitesh Vishwakarma', C: PartnerAjitesh },
-  { id: 'partner-jitendra', label: 'Jitendra Vishwakarma', C: PartnerJitendra },
+  { id: 'architect', label: 'Architect', C: Architect, light: true },
+  { id: 'landscape-architect', label: 'Landscape architect', C: LandscapeArchitect, light: true },
+  { id: 'partner-ajitesh', label: 'Ajitesh Vishwakarma', C: PartnerAjitesh, light: true },
+  { id: 'partner-jitendra', label: 'Jitendra Vishwakarma', C: PartnerJitendra, light: true },
   { id: 'vision', label: 'Vision', C: Vision },
   { id: 'landscape', label: 'Landscape', C: Landscape },
   { id: 'forest', label: 'Forest', C: Forest },
   { id: 'building', label: 'Building', C: Building },
   { id: 'lobby', label: 'Lobby', C: Lobby },
 ]
+const Arrow = ({ flip = false }) => (
+  <svg viewBox="0 0 24 24" className={`size-4 ${flip ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M5 12h14M13 6l6 6-6 6" />
+  </svg>
+)
+const two = (n) => String(n).padStart(2, '0')
+
+// The way through the slides, as the Amenities' renders have it (the client, Dec 2026): bottom right,
+// over the watermark, the count, a bar that fills as they go, and the two arrows. Ink on the paper
+// pages, ivory on the pictures.
+function Pager({ idx, nav }) {
+  const light = SLIDES[idx].light
+  const round = `grid size-11 place-items-center rounded-full border backdrop-blur-md transition-colors duration-500 active:scale-95 ${
+    light ? 'border-forest-900/25 bg-white/55 hover:border-forest-900/70' : 'border-ivory/30 bg-forest-950/40 hover:border-ivory/70'
+  }`
+  return (
+    <div className={`absolute bottom-[calc(var(--dock-band)+var(--watermark-h)+0.75rem)] right-(--gutter) z-10 flex items-center gap-4 transition-colors duration-500 ${light ? 'text-forest-900' : 'text-ivory'}`}>
+      <p className="label tabular-nums text-[max(0.6rem,9px)] tracking-[0.2em] max-sm:hidden" aria-live="polite">
+        {two(idx + 1)} <span className="opacity-50">/ {two(SLIDES.length)}</span>
+      </p>
+      <span className="relative h-0.5 w-[clamp(4rem,9vw,8rem)] bg-current/20 max-sm:hidden" aria-hidden="true">
+        <span className="absolute inset-y-0 left-0 bg-ember transition-[width] duration-700" style={{ width: `${((idx + 1) / SLIDES.length) * 100}%` }} />
+      </span>
+      <div className="flex gap-2">
+        <button onClick={() => nav.current.prev()} aria-label="The page before" className={round}>
+          <Arrow flip />
+        </button>
+        <button onClick={() => nav.current.next()} aria-label="The next page" className={round}>
+          <Arrow />
+        </button>
+      </div>
+    </div>
+  )
+}
+
 /**
- * The overview (Features, in the dock) as a run of slides, with no controls on screen (the client, Dec
- * 2026): they are paged with the arrow keys or a swipe, a mouse dragged across them as well (never the
+ * The overview (Features, in the dock) as a run of slides: paged with the arrows at the foot (as the
+ * Amenities' renders are), the arrow keys or a swipe, a mouse dragged across them as well (never the
  * wheel); they only move when asked, and the last leads back round to the first.
  */
 export default function Overview() {
   const root = useRef(null)
   useIntro(root)
-  useDeck(root, SLIDES.length, { drag: true })
+  const { idx, nav } = useDeck(root, SLIDES.length, { drag: true })
 
   // the full-screen pictures drift slowly in and out
   useGSAP(
@@ -327,12 +350,18 @@ export default function Overview() {
 
   return (
     // a picture dragged would carry the picture off rather than the slide
-    <section ref={root} onDragStart={(e) => e.preventDefault()} className="screen bg-forest-950 select-none pointer-fine:cursor-grab pointer-fine:active:cursor-grabbing">
+    // the pages keep their words clear of the controls as well as the dock
+    <section
+      ref={root}
+      onDragStart={(e) => e.preventDefault()}
+      className="screen bg-forest-950 select-none [--chrome-bot:calc(var(--dock-band)+var(--watermark-h)+3.5rem)] pointer-fine:cursor-grab pointer-fine:active:cursor-grabbing"
+    >
       {SLIDES.map(({ id, C }, i) => (
         <div key={id} data-slide data-defer={i ? '' : undefined} className="absolute inset-0 overflow-hidden">
           <C />
         </div>
       ))}
+      <Pager idx={idx} nav={nav} />
     </section>
   )
 }

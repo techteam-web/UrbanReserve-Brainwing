@@ -1,6 +1,7 @@
 import { forwardRef, useEffect, useEffectEvent, useImperativeHandle, useRef } from 'react'
 import Marzipano from 'marzipano'
 import { reduced } from '../gsap/gsapConfig'
+import { VIEW_LIFT } from '../data/content'
 
 /*
  * Cube-tiled panoramas as the Marzipano tool exports them, set up the way its own viewer does.
@@ -39,8 +40,10 @@ const PanoramaViewer = forwardRef(function PanoramaViewer({ scenes, active, auto
       const source = Marzipano.ImageUrlSource.fromString(`${tiles}/{z}/{f}/{y}/{x}.jpg`, { cubeMapPreviewUrl: `${tiles}/preview.jpg` })
       const geometry = new Marzipano.CubeGeometry(data.levels)
       const limiter = Marzipano.RectilinearView.limit.traditional(data.faceSize, (100 * Math.PI) / 180, (120 * Math.PI) / 180)
-      const view = new Marzipano.RectilinearView(data.initialViewParameters, limiter)
-      const entry = { scene: viewer.createScene({ source, geometry, view, pinFirstLevel: true }), view, start: data.initialViewParameters, heading, group }
+      // (each scene opens tilted up a little from its export's framing: VIEW_LIFT)
+      const start = { ...data.initialViewParameters, pitch: data.initialViewParameters.pitch - VIEW_LIFT }
+      const view = new Marzipano.RectilinearView(start, limiter)
+      const entry = { scene: viewer.createScene({ source, geometry, view, pinFirstLevel: true }), view, start, heading, group }
       made.set(key, entry)
       return entry
     }

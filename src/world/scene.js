@@ -3,16 +3,15 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js'
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 import { EXRLoader } from 'three/examples/jsm/loaders/EXRLoader.js'
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 // the glTF-only Draco decoder, as URLs Vite can serve in dev and fingerprint in the build
 import dracoJs from 'three/examples/jsm/libs/draco/gltf/draco_wasm_wrapper.js?url'
 import dracoWasm from 'three/examples/jsm/libs/draco/gltf/draco_decoder.wasm?url'
 import { reduced } from '../gsap/gsapConfig'
 import { SITE } from '../data/content'
-import { forest, PONDS } from './site'
+import { forest, PONDS, STRETCH } from './site'
 import { duskSky, glassSky, skyEnvironment } from './textures'
 import { createBridges } from './bridges'
-import { paintFacade } from './facade'
+import { paintFacade, stretchTowers } from './facade'
 import { rotate, toLngLat, toLocal } from './geo'
 import { HDRI, SUN, SUN_AZ } from './light'
 import { createBoats, createWater, prepareBoat } from './water'
@@ -66,7 +65,8 @@ function loadHdri(url) {
 
 // Parsed once and reused on later visits; each scene clones what it changes.
 // (the boats only where the scene has its own water)
-const MODELS = ['urban', 'Tree-Variant-1', 'Tree-Variant-2', 'Tree-Variant-3', 'bird']
+// (the plot's trees are the map's own round ones, see plantForest: no tree models of their own)
+const MODELS = ['urban', 'bird']
 const BOATS = ['FishingBoat', 'FishingBoat2', 'low_poly_fishing_boat-v1', 'Yatch1']
 const models = new Map()
 // `onEach(done, total)` hears about every model as it arrives (at once on later visits)
@@ -82,37 +82,6 @@ function loadModels(names, onEach) {
   let done = 0
   jobs.forEach((p) => p.then(() => onEach?.(++done, names.length), () => {}))
   return Promise.all(jobs).then((list) => Object.fromEntries(names.map((n, i) => [n, list[i]])))
-}
-
-const KEEP = ['position', 'normal', 'uv']
-
-// A GLB as one geometry (z up, base at 0, 1 m tall, centred) plus its material(s).
-function unitModel(gltf) {
-  gltf.scene.updateMatrixWorld(true)
-  let parts = []
-  gltf.scene.traverse((o) => o.isMesh && parts.push({ g: o.geometry.clone().applyMatrix4(o.matrixWorld), m: o.material }))
-  const box = new THREE.Box3()
-  for (const p of parts) {
-    p.g.rotateX(Math.PI / 2)
-    p.g.computeBoundingBox()
-    box.union(p.g.boundingBox)
-  }
-  const size = box.getSize(new THREE.Vector3())
-  const c = box.getCenter(new THREE.Vector3())
-  if (parts.some((p) => p.g.index) && !parts.every((p) => p.g.index)) parts = parts.map((p) => ({ ...p, g: p.g.index ? p.g.toNonIndexed() : p.g }))
-  for (const { g } of parts) {
-    g.translate(-c.x, -c.y, -box.min.z).scale(1 / size.z, 1 / size.z, 1 / size.z)
-    Object.keys(g.attributes).forEach((k) => !KEEP.includes(k) && g.deleteAttribute(k))
-    if (!g.attributes.uv) g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2))
-    if (!g.attributes.normal) g.computeVertexNormals()
-  }
-  const leafy = (src) => {
-    const m = src.clone()
-    Object.assign(m, { transparent: false, depthWrite: true, alphaTest: 0.5, side: THREE.DoubleSide, alphaToCoverage: true })
-    if ('roughness' in m) Object.assign(m, { roughness: 0.88, metalness: 0, envMapIntensity: 0.55 })
-    return m
-  }
-  return parts.length > 1 ? { geometry: mergeGeometries(parts.map((p) => p.g), true), material: parts.map((p) => leafy(p.m)) } : { geometry: parts[0].g, material: leafy(parts[0].m) }
 }
 
 // The building's looks, by the material names scripts/building.mjs gives it (its export has no
@@ -139,18 +108,6 @@ const LOOKS = {
   roof: { color: '#b9bcb3', roughness: 0.9 },
   green: { color: '#6f9d5c', roughness: 0.95 },
   paving: { color: '#ddd2bb', roughness: 0.85 },
-}
-
-function instanced(model, items) {
-  const mesh = new THREE.InstancedMesh(model.geometry, model.material, items.length)
-  const m = new THREE.Matrix4()
-  const q = new THREE.Quaternion()
-  const z = new THREE.Vector3(0, 0, 1)
-  items.forEach((t, i) => mesh.setMatrixAt(i, m.compose(new THREE.Vector3(t.at[0], t.at[1], t.z), q.setFromAxisAngle(z, t.rot), new THREE.Vector3(t.h, t.h, t.h))))
-  mesh.castShadow = true
-  mesh.receiveShadow = true
-  mesh.userData.items = items
-  return mesh
 }
 
 // Beams keep a radius of at least `uPx` screen pixels however far away they are: each vertex is
@@ -349,6 +306,8 @@ export function createReserve({ places, shadows = true, sea = true, ground: catc
       if (!o.isMesh) return
       const look = o.material.name
       if (look === 'wall') o.geometry = paintFacade(o.geometry, o.matrixWorld)
+      // (the towers taller on the map: see site.js. A copy, so the model kept for later visits is as it was)
+      o.geometry = stretchTowers(o.geometry, o.matrixWorld, STRETCH)
       o.material = new THREE.MeshStandardMaterial(LOOKS[look])
       // the walls' glow is their own colour's, not a white wash over it
       if (look === 'wall') o.material.onBeforeCompile = (sh) => (sh.fragmentShader = sh.fragmentShader.replace('vec3 totalEmissiveRadiance = emissive;', 'vec3 totalEmissiveRadiance = emissive * vColor.rgb;'))
@@ -364,14 +323,6 @@ export function createReserve({ places, shadows = true, sea = true, ground: catc
     building.rotation.x = Math.PI / 2
     site.add(building)
     dressMetals()
-
-    const kinds = ['Tree-Variant-1', 'Tree-Variant-2', 'Tree-Variant-3'].map((n) => unitModel(gltf[n]))
-    const trees = forest()
-    state.trees = kinds.map((model, k) => {
-      const mesh = instanced(model, trees.filter((t) => t.kind === k))
-      site.add(mesh)
-      return mesh
-    })
 
     addFlock(gltf.bird, { radius: 150, height: 120, period: 46, dir: 1, scale: 0.42, phase: 0 })
     addFlock(gltf.bird, { radius: 95, height: 72, period: 34, dir: -1, scale: 0.34, phase: 2.1 })
@@ -477,10 +428,11 @@ export function createReserve({ places, shadows = true, sea = true, ground: catc
       const m4 = new THREE.Matrix4()
       mesh.userData.items.forEach((t, i) => {
         const e = (map.queryTerrainElevation(plan(...t.at)) ?? ground) - ground
-        if (t.z === 0) top = Math.max(top, e)
-        mesh.setMatrixAt(i, m4.compose(new THREE.Vector3(t.at[0], t.at[1], t.z + (t.z === 0 ? e - 0.3 : 0)), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), t.rot), new THREE.Vector3(t.h, t.h, t.h)))
+        top = Math.max(top, e)
+        mesh.setMatrixAt(i, mesh.userData.pose(t, e - 0.3, m4))
       })
       mesh.instanceMatrix.needsUpdate = true
+      mesh.computeBoundingSphere()
     }
     shadowCatcher.position.z = top + 0.3
     water.settle(ground, (at) => map.queryTerrainElevation(at))
@@ -603,19 +555,38 @@ export function createReserve({ places, shadows = true, sea = true, ground: catc
       }
       held.add(...objects)
     },
-    // Leafy trees about the neighbourhood (each { at: [x, y], z, h, rot, kind }, in the stage's frame),
-    // of the reserve's own kinds, lit with it. Their shadows are in the map's ground already.
-    async plantTrees(items) {
-      const gltf = await assets
-      if (disposed || !items.length) return
-      const kinds = ['Tree-Variant-1', 'Tree-Variant-2', 'Tree-Variant-3'].map((n) => unitModel(gltf[n]))
-      const meshes = kinds.map((model, k) => {
-        const mesh = instanced(model, items.filter((t) => t.kind === k))
-        mesh.castShadow = false
-        mesh.receiveShadow = false
+    // The plot's trees, as the map's own round ones (the client, Dec 2026: no leafy models, the round
+    // trees of the hills all about): `tree` is the map's crown and trunk, z up, each a unit across,
+    // with its colours. A crown is about a third the tree's height, over a trunk.
+    plantForest(tree) {
+      if (disposed || !tree || state.trees) return
+      const items = forest()
+      const q = new THREE.Quaternion()
+      const up = new THREE.Vector3(0, 0, 1)
+      const make = ({ geometry, material, colors }, pose) => {
+        const mesh = new THREE.InstancedMesh(geometry, material, items.length)
+        mesh.userData = { items, pose }
+        items.forEach((t, i) => {
+          mesh.setMatrixAt(i, pose(t, 0, new THREE.Matrix4()))
+          if (colors.length) mesh.setColorAt(i, colors[Math.floor(Math.abs(Math.sin(i * 12.9898 + t.at[0]) * 43758.5453) % colors.length)])
+        })
+        mesh.castShadow = true
+        site.add(mesh)
         return mesh
-      })
-      this.add(...meshes)
+      }
+      const crown = (t) => ({ r: t.h * 0.3, v: t.h * 0.34 })
+      state.trees = [
+        make(tree.crown, (t, e, m4) => {
+          const { r, v } = crown(t)
+          return m4.compose(new THREE.Vector3(t.at[0], t.at[1], e + t.h - v), q.setFromAxisAngle(up, t.rot), new THREE.Vector3(r, r, v))
+        }),
+        make(tree.trunk, (t, e, m4) => {
+          const h = t.h - crown(t).v
+          return m4.compose(new THREE.Vector3(t.at[0], t.at[1], e + h / 2), q.setFromAxisAngle(up, t.rot), new THREE.Vector3(0.35, 0.35, h))
+        }),
+      ]
+      settle()
+      map?.triggerRepaint()
     },
     // the HDRI and the water's ripples are in
     lit: Promise.all([lit, water.ready]),

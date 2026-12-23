@@ -472,6 +472,20 @@
   .pin-shadow { transform: translate(-50%, -50%); opacity: 0.5; }
 }
 
+/* The view from a home: the point its cone is seen from pings on the home's plan */
+@keyframes view-ping {
+  0% { transform: scale(0.6); opacity: 0.9; }
+  80%, 100% { transform: scale(2.4); opacity: 0; }
+}
+.view-ping {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: view-ping 2.4s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .view-ping { animation: none; opacity: 0; }
+}
+
 /* The unit finder's two-handled sliders (after Runwal Zenith's): two native range inputs over one drawn
    track, only their handles taking the pointer. */
 .range-dual {

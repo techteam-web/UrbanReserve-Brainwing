@@ -288,15 +288,13 @@ export default function World({ stop, inset, night = false, hotspots = true, onS
       let corridors = null
       let lastFrame = null
       const routeState = { all: 0, lit: [], reveal: 0, corridors: [] }
-      // (the nearest trees leafy, as Rustomjee's map's: fewer of them on phones and tablets, fewer
-      // still on a TV. Each is a model of about a thousand triangles: at 1.1 km there were 6,800 of
-      // them, 6.6 million triangles a frame, half the map's, Dec 2026; past them the map's own crowns)
-      const mapReady = Promise.all([loadMapSurely(map.gl, { onProgress: (f) => progress('map', f), leafy: isTV ? 150 : lite() ? 300 : 400, quality: QUALITY, gone: () => gone }), heights]).then(([m]) => {
+      // (every tree is the map's own round one, the plot's too: the client, Dec 2026)
+      const mapReady = Promise.all([loadMapSurely(map.gl, { onProgress: (f) => progress('map', f), quality: QUALITY, gone: () => gone }), heights]).then(([m]) => {
         if (gone) return
         model = m
         reserve.add(m.group, m.sky)
         m.setNight(dusk.k)
-        return reserve.plantTrees(m.leafy)
+        reserve.plantForest(m.tree)
       })
       // (with no map even after its retries, the page shows its picture of the landmarks instead,
       // never the bare haze with the drives' lines over it)

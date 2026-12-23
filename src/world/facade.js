@@ -57,3 +57,35 @@ export function paintFacade(geometry, toMetres) {
   g.setAttribute('color', new THREE.BufferAttribute(out, 3))
   return g
 }
+
+/**
+ * Stretches the towers upward, everything above the podium's deck `k` times as tall (see site.js,
+ * STRETCH), the podium as it is. `toMetres` as above. Returns a new geometry.
+ */
+export function stretchTowers(geometry, toMetres, k) {
+  const g = geometry.clone()
+  // (the model's positions and normals are packed in small integers, which can't hold the towers
+  // stretched past the model's own bounds: they are unpacked into floats first)
+  for (const name of ['position', 'normal']) {
+    const a = g.attributes[name]
+    if (!a) continue
+    const out = new Float32Array(a.count * 3)
+    for (let i = 0; i < a.count; i++) out.set([a.getX(i), a.getY(i), a.getZ(i)], i * 3)
+    g.setAttribute(name, new THREE.BufferAttribute(out, 3))
+  }
+  g.applyMatrix4(toMetres)
+  const pos = g.attributes.position
+  const nor = g.attributes.normal
+  const n = new THREE.Vector3()
+  for (let i = 0; i < pos.count; i++) {
+    const y = pos.getY(i)
+    if (y <= BUILDING.deck) continue
+    pos.setY(i, BUILDING.deck + (y - BUILDING.deck) * k)
+    // (a slope stretched upright turns its face that much more sideways)
+    if (nor) nor.setXYZ(i, ...n.fromBufferAttribute(nor, i).setY(n.y / k).normalize().toArray())
+  }
+  g.applyMatrix4(toMetres.clone().invert())
+  g.computeBoundingBox()
+  g.computeBoundingSphere()
+  return g
+}
