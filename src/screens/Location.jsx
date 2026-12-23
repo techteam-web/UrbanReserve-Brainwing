@@ -30,6 +30,21 @@ const STACKED_INSET = { top: 0.18, bottom: 0.5 }
 const SIDEWAYS_INSET = { top: 0.12, bottom: 0.18, left: 0.46 }
 const SLATE = { '--color-forest-950': '#18222d', '--color-forest-900': '#1f2b38', '--color-forest-800': '#2a3a4a' }
 
+// What the coloured roads on the map are (the client, Dec 2026): each road's colour, as a short bar of
+// it, and its name, on the page's dark glass
+function RoadKey({ className = '' }) {
+  return (
+    <ul aria-label="The roads lit on the map" className={`grid gap-1.5 rounded-2xl border border-ivory/15 bg-forest-950/45 px-3.5 py-2.5 backdrop-blur-md ${className}`}>
+      {(LOCATION.corridors ?? []).map((c) => (
+        <li key={c.name} className="flex items-center gap-2.5">
+          <span aria-hidden="true" className="h-[5px] w-6 shrink-0 rounded-full" style={{ background: c.color, boxShadow: `0 0 8px ${c.color}` }} />
+          <span className="label whitespace-nowrap text-[max(0.58rem,9px)] tracking-[0.14em] text-ivory/90">{c.name}</span>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
 // Day or night over the map (night.js): a sun and a moon, the one on show filled
 function DayNight({ night, onChange, className = '' }) {
   const ICONS = {
@@ -407,6 +422,7 @@ export default function Location() {
             <div data-in className="mt-[3.2vh] flex w-max items-center gap-2">
               <DayNight night={night} onChange={setNight} className="shrink-0" />
             </div>
+            <RoadKey className="mt-3 w-max" />
           </div>
         </div>
 
@@ -438,8 +454,9 @@ export default function Location() {
         <div aria-hidden="true" className="absolute inset-x-0 top-0 h-[calc(var(--chrome-top)+7rem)] bg-linear-to-b from-forest-950/80 via-forest-950/45 to-transparent landscape:hidden" />
         <div data-in className="pointer-events-auto relative">
           <h2 className="display text-[clamp(1.6rem,7vw,2.6rem)] font-normal [text-shadow:0_1px_12px_rgb(13_35_29/0.7)] landscape:hidden">{LOCATION.heading}</h2>
-          <div className="mt-3 flex max-w-sm items-center gap-2 landscape:mt-0">
+          <div className="mt-3 flex max-w-sm flex-wrap items-center gap-2 landscape:mt-0">
             <DayNight night={night} onChange={setNight} className="shrink-0" />
+            <RoadKey className="py-2" />
           </div>
         </div>
         <div
