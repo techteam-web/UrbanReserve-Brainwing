@@ -211,7 +211,7 @@ export const facingOf = ({ faces }) => ({ group: 'towers', angle: PLAN_UP + (fac
 // Every view tilted up a little from where it was framed (the client, Dec 2026: the camera a touch
 // higher), in radians of pitch (a pitch over 0 looks below the horizon): the still views below, and
 // the Views section's own scenes where they open.
-export const VIEW_LIFT = 0.28
+export const VIEW_LIFT = 0.2
 // How a home's view is framed where it is shown as a still picture ("View from this home"): a little
 // below the horizon, and wide.
 export const VIEW_LOOK = { pitch: 0.2 - VIEW_LIFT, fov: 1.35 }
@@ -543,8 +543,11 @@ export const LOCATION = {
       place: 'Western Express Highway',
       color: '#e5293f',
       lane: 15,
-      // from Dahisar, past Dahisar Check Naka and Kashimira, to Fountain Hotel
-      via: ['19.25346, 72.86871', '19.25781, 72.87186', '19.27266, 72.88303', '19.28471, 72.90432'].map(gmaps),
+      // as far as the map reaches either way (the client, Dec 2026): from Malad, past Dahisar Check
+      // Naka, Kashimira and Fountain Hotel, over the Vasai Creek bridge, to Vasai. Just its two ends,
+      // each on the highway itself as OpenStreetMap draws it (NH48, about 12 km from the reserve):
+      // points between snapped onto side roads and took the drive off the highway round them
+      via: ['19.17952, 72.85855', '19.3868, 72.89749'].map(gmaps),
     },
     {
       name: 'Mira Bhayandar Road',
