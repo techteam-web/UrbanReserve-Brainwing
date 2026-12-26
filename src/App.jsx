@@ -13,7 +13,6 @@ import Residences from './screens/Residences'
 import Amenities from './screens/Amenities'
 import Views from './screens/Views'
 import Location from './screens/Location'
-import Specifications from './screens/Specifications'
 
 function Stage() {
   const { shown } = useNav()
@@ -27,7 +26,6 @@ function Stage() {
         <Route path="/amenities" element={<Amenities />} />
         <Route path="/views" element={<Views />} />
         <Route path="/location" element={<Location />} />
-        <Route path="/specifications" element={<Specifications />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </main>

@@ -21,7 +21,6 @@ export const SECTIONS = [
   { id: 'amenities', label: 'Amenities', icon: 'pool' },
   { id: 'views', label: 'Views', icon: 'turn' },
   { id: 'location', label: 'Location', icon: 'pin' },
-  { id: 'specifications', label: 'Specifications', icon: 'sheet' },
 ]
 
 // The intro film (the client's "urban entry video", Nov 2026): a silent web cut of it (H.264, CRF 26,
@@ -107,26 +106,6 @@ export const OVERVIEW = {
       'It is about understanding the relationship between nature, architecture and people, while creating sustainable environments that enhance the way people experience and interact with spaces over time.',
     ],
   },
-  // the strategic partners, a page each, laid out as the architects' are, the portraits square (the
-  // team, Dec 2026; they were on one page together before): their thoughts as sent, the spelling put right
-  partners: [
-    {
-      eyebrow: 'Strategic partner from KHPL',
-      name: 'Ajitesh Vishwakarma',
-      role: 'Product Strategy, Planning & Marketing · KHPL',
-      image: img('team-ajitesh-vishwakarma'),
-      aspect: 1,
-      message: ['Through these 9 years of working, I’ve learned how essential it is to clearly understand the importance of consistent company growth, deploying strategies to ensure a smooth process.'],
-    },
-    {
-      eyebrow: 'Strategic partner from KHPL',
-      name: 'Jitendra Vishwakarma',
-      role: 'Sales Strategy & Planning · KHPL',
-      image: img('team-jitendra-vishwakarma'),
-      aspect: 1,
-      message: ['With 17 years of experience behind his expertise in turnkey interior design projects, his insight is simple: “Believe that a quality product can sell itself, and map out a strategy at KHPL to enhance the sales process.”'],
-    },
-  ],
   // Then his vision: a heading, his line, and two short paragraphs drawn from his message, over the
   // two towers he describes (the landscape elevation, across the whole screen, as the client asked,
   // Dec 2026; the day one until a dusk one comes in landscape too)
@@ -170,8 +149,8 @@ export const OVERVIEW = {
       { id: 'evening', label: 'Evening', image: img('tower-evening') },
     ],
   },
+  // the arrival lobby's render, on its own (the client, Dec 2026: no title; a new render to come)
   lobby: {
-    title: ['An Elevated', 'Welcome'],
     image: img('lobby'),
   },
 }
@@ -561,11 +540,11 @@ export const LOCATION = {
 }
 
 /*
- * The Specifications section, now the builder's word kept (the team, Dec 2026; the brochure's four
- * pages of specifications are gone): two of their earlier towers as promised, the renders, and then as
+ * What was the Specifications section, now Features' last two slides (the client, Dec 2026), the
+ * builder's word kept (the brochure's four pages of specifications are gone): two of their earlier towers as promised, the renders, and then as
  * delivered, photographed, side by side in the same order. Urban Nest's render is its brochure's
  * (riffData.pdf), Urban Grandeur's its road-side day view; the photographs are the towers as built.
- * Each picture is shown whole; `note` is a fact set over one of them.
+ * Each picture is shown whole; `note` is its tower's occupation certificate.
  */
 // each tower's occupation certificate, as the team sent them (Nilesh, Dec 2026), on both its pictures
 const OC = {

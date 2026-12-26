@@ -686,7 +686,7 @@ export default function FloorPlan({ at }) {
 
       {/* its floor can be changed from the view itself (the plan behind follows) */}
       {viewing && flat && <HomeView tower={tower} floor={floor} flat={flat} plan floors={tower.floors.map((f) => f.n)} onFloor={(n) => show(n)} onClose={() => setViewing(false)} />}
-      {comparing && <FloorViewsCard tower={tower} floor={floor} flat={flat} vs={vs} onPick={compare} onClose={endCompare} />}
+      {comparing && <FloorViewsCard tower={tower} floor={floor} flat={flat} vs={vs} onPick={compare} onFloor={(n) => go('residences', address(n, flat, vs, true), { replace: true })} onClose={endCompare} />}
     </section>
   )
 }

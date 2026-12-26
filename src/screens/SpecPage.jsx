@@ -1,11 +1,4 @@
-import { useRef } from 'react'
-import { useIntro } from '../hooks/useIntro'
-import { useDeck } from '../hooks/useDeck'
-import { DeckPager } from '../components/Deck'
-import { SPEC_PAGES } from '../data/content'
 import Botanical from '../art/Botanical'
-
-const two = (n) => String(n).padStart(2, '0')
 
 // One page: its heading, then its two towers side by side, just the pictures (no frames: the team,
 // Dec 2026), the two the same height and each whole, as large as the room allows: the row is as wide
@@ -13,7 +6,12 @@ const two = (n) => String(n).padStart(2, '0')
 // occupation certificate is on its picture, and its name beneath it.
 // (a phone on its side has its heading beside the pictures, and smaller names under them)
 const GAP = 'clamp(0.9rem,2vw,2rem)'
-function Page({ page, n, count }) {
+/*
+ * What was Specifications, now the last two of Features' slides (the client, Dec 2026): What we
+ * promised, two of the builder's earlier towers as rendered, and What we delivered, the same towers as
+ * built (SPEC_PAGES). `n` is which of the two.
+ */
+export default function SpecPage({ page, n }) {
   const sum = page.shots.reduce((t, s) => t + s.aspect, 0)
   return (
     <div className="absolute inset-0 bg-paper text-forest-900">
@@ -21,10 +19,7 @@ function Page({ page, n, count }) {
       <div className="safe pane relative flex h-full flex-col gap-[3vh] [@media(max-height:32rem)]:flex-row [@media(max-height:32rem)]:gap-6">
         <header className="flex flex-wrap items-end justify-between gap-x-8 gap-y-2 [@media(max-height:32rem)]:w-[9.5rem] [@media(max-height:32rem)]:shrink-0 [@media(max-height:32rem)]:content-center">
           <div>
-            <p data-in className="label tabular-nums text-[max(0.6rem,9px)] tracking-[0.22em] text-ember-deep">
-              {two(n + 1)} <span className="text-ink/40">/ {two(count)}</span>
-            </p>
-            <h2 data-in className="display mt-[1.4vh] text-[clamp(2rem,6vh,4.4rem)] font-normal leading-[1.02] text-forest-800 [@media(max-height:32rem)]:mt-1 [@media(max-height:32rem)]:text-[1.5rem]">
+            <h2 data-in className="display text-[clamp(2rem,6vh,4.4rem)] font-normal leading-[1.02] text-forest-800 [@media(max-height:32rem)]:text-[1.5rem]">
               {page.title}
             </h2>
           </div>
@@ -62,27 +57,5 @@ function Page({ page, n, count }) {
         </div>
       </div>
     </div>
-  )
-}
-
-/**
- * Specifications as two pages (the team, Dec 2026): What we promised, two of the builder's earlier
- * towers as rendered, and What we delivered, the same towers as built. Paged as the Overview's slides are.
- */
-export default function Specifications() {
-  const root = useRef(null)
-  useIntro(root)
-  const { idx, nav } = useDeck(root, SPEC_PAGES.length)
-
-  return (
-    // the pages keep their words clear of the controls as well as the dock
-    <section ref={root} className="screen bg-paper [--chrome-bot:calc(var(--dock-band)+3.5rem)]">
-      {SPEC_PAGES.map((page, i) => (
-        <div key={page.id} data-slide data-defer={i ? '' : undefined} className="absolute inset-0 overflow-hidden">
-          <Page page={page} n={i} count={SPEC_PAGES.length} />
-        </div>
-      ))}
-      <DeckPager labels={SPEC_PAGES.map((p) => p.label)} idx={idx} nav={nav} label="Specification pages" />
-    </section>
   )
 }

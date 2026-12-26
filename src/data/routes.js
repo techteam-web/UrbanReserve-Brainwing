@@ -1,4 +1,4 @@
-import { AMENITY_RENDERS, AMENITY_LEVELS, comparison, FLOOR_PLANS, img, isFinder, LANDING, LOCATION, SPEC_PAGES, towerFloor, unitOf, UNITS } from './content.js'
+import { AMENITY_RENDERS, AMENITY_LEVELS, comparison, FLOOR_PLANS, img, isFinder, LANDING, LOCATION, towerFloor, unitOf, UNITS } from './content.js'
 import { BUILDING, pickedFloor } from './residences.js'
 
 // What the page transition (src/app/Navigator.jsx) needs to know of each screen. A value that is a
@@ -16,7 +16,6 @@ export const ROUTE_GROUND = {
   amenities: 'var(--color-forest-900)',
   views: FOREST,
   location: PAPER,
-  specifications: PAPER,
 }
 
 // Which of a page's screens an address opens, where a page has several (Residences' towers, a
@@ -36,7 +35,7 @@ export const ROUTE_STEP = {
 const I = (...names) => names.map(img)
 export const ROUTE_IMAGES = {
   landing: [LANDING.image],
-  overview: [...I('forest', 'team-kaushik-patel', 'team-hrishikesh-phadke', 'team-ajitesh-vishwakarma', 'team-jitendra-vishwakarma', 'sapling-hands', 'leaf-texture', 'tower-day', 'tower-evening', 'building-dusk', 'lobby', 'sun-felt')],
+  overview: [...I('forest', 'team-kaushik-patel', 'team-hrishikesh-phadke', 'sapling-hands', 'leaf-texture', 'tower-day', 'tower-evening', 'building-dusk', 'lobby', 'sun-felt')],
   residences: (search) => {
     const compared = comparison(search)
     if (compared) return compared.homes.map((h) => (compared.views ? `${h.floor.tiles}/preview.jpg` : h.unit.plan))
@@ -56,5 +55,4 @@ export const ROUTE_IMAGES = {
   },
   views: (search) => [`${towerFloor(search).floor.tiles}/preview.jpg`],
   location: [LOCATION.map],
-  specifications: SPEC_PAGES.flatMap((p) => p.shots.map((s) => s.image)),
 }

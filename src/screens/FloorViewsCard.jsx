@@ -6,9 +6,10 @@ import { SCENES } from '../data/scenes'
 
 const PanoramaViewer = lazy(() => import('../components/PanoramaViewer'))
 
-// A floor to pick: a button with the floor, and a menu of every floor below it. Here, the floor to set
-// against this one; over the view from a home, the floor it is seen from (`prefix` names which).
-export function FloorMenu({ floors, current, value, onPick, prefix = 'Compare with', label = 'Floors to compare with' }) {
+// A floor to pick: a button with the floor, and a menu of every floor below it (above it, `up`). Here,
+// each half's floor; over the view from a home, the floor it is seen from (`prefix` names which).
+// `current` is a floor that can't be picked (the other half's).
+export function FloorMenu({ floors, current, value, onPick, prefix = '', label = 'Floors', up = false, align = 'right', className = '' }) {
   const [open, setOpen] = useState(false)
   const root = useRef(null)
   useEffect(() => {
@@ -27,14 +28,14 @@ export function FloorMenu({ floors, current, value, onPick, prefix = 'Compare wi
     }
   }, [open])
   return (
-    <div ref={root} className="relative">
+    <div ref={root} className={`relative ${className}`}>
       <button
         onClick={() => setOpen((o) => !o)}
         aria-haspopup="true"
         aria-expanded={open}
         className={`label flex h-11 items-center gap-2 rounded-full border px-4 text-[max(0.58rem,9px)] tracking-[0.16em] backdrop-blur-xl transition-colors duration-300 ${open ? 'border-gold bg-gold text-forest-950' : 'border-ivory/20 bg-forest-950/60 text-ivory hover:border-ivory/60'}`}
       >
-        <span className={`max-sm:hidden ${open ? 'text-forest-950/70' : 'text-ivory/60'}`}>{prefix}</span>
+        {prefix && <span className={`max-sm:hidden ${open ? 'text-forest-950/70' : 'text-ivory/60'}`}>{prefix}</span>}
         {floorName(value)}
         <svg viewBox="0 0 12 12" aria-hidden="true" className={`size-2.5 transition-transform duration-300 ${open ? 'rotate-180' : ''}`}>
           <path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
@@ -43,7 +44,7 @@ export function FloorMenu({ floors, current, value, onPick, prefix = 'Compare wi
       <div
         role="group"
         aria-label={label}
-        className={`absolute right-0 top-full z-10 mt-2 w-[17rem] origin-top-right rounded-2xl border border-ivory/10 bg-forest-950/95 p-3 shadow-[0_30px_60px_-20px_rgb(0_0_0/0.8)] backdrop-blur-xl transition-[opacity,transform] duration-200 ${
+        className={`absolute z-10 w-[17rem] rounded-2xl ${up ? 'bottom-full mb-2' : 'top-full mt-2'} ${align === 'left' ? 'left-0' : 'right-0'} ${up ? (align === 'left' ? 'origin-bottom-left' : 'origin-bottom-right') : align === 'left' ? 'origin-top-left' : 'origin-top-right'} max-h-[calc(50dvh-4rem)] overflow-y-auto overscroll-contain border border-ivory/10 bg-forest-950/95 p-3 [scrollbar-width:none] shadow-[0_30px_60px_-20px_rgb(0_0_0/0.8)] backdrop-blur-xl transition-[opacity,transform] duration-200 ${
           open ? 'scale-100 opacity-100' : 'pointer-events-none -translate-y-1 scale-[0.98] opacity-0'
         }`}
       >
@@ -62,8 +63,8 @@ export function FloorMenu({ floors, current, value, onPick, prefix = 'Compare wi
                   setOpen(false)
                 }}
                 aria-pressed={on}
-                aria-label={here ? `${floorName(n)}, this floor` : floorName(n)}
-                title={here ? 'This floor' : undefined}
+                aria-label={here ? `${floorName(n)}, the other view's` : floorName(n)}
+                title={here ? 'The other view' : undefined}
                 className={`label grid h-8 place-items-center rounded-lg text-[max(0.6rem,9px)] tracking-[0.04em] transition-colors duration-200 disabled:cursor-default ${
                   on ? 'bg-gold text-forest-950' : here ? 'border border-ivory/30 text-ivory/40' : 'bg-ivory/[0.06] text-ivory hover:bg-ivory/20'
                 }`}
@@ -81,10 +82,11 @@ export function FloorMenu({ floors, current, value, onPick, prefix = 'Compare wi
 /**
  * One home's view from two floors, the whole screen split between them (the team, Dec 2026: "full
  * screen, the 35th floor's view and the 17th's, divided in two"; no plan, the floor's is behind it),
- * one above the other: this floor's on top, the floor picked to compare with below. The floor compared with can be changed from the menu in the head; the floor
- * plan's picker follows it (both read the address). Esc or the × closes it.
+ * one above the other: this floor's on top, the floor picked to compare with below. Either can be
+ * changed from its floor by the line between them (`onFloor` the top one, `onPick` the lower); the
+ * floor plan behind follows (both read the address). Esc or the × closes it.
  */
-export default function FloorViewsCard({ tower, floor, flat, vs, onPick, onClose }) {
+export default function FloorViewsCard({ tower, floor, flat, vs, onPick, onFloor, onClose }) {
   const root = useRef(null)
   const closer = useRef(null)
   const unit = unitOf(flat)
@@ -106,6 +108,8 @@ export default function FloorViewsCard({ tower, floor, flat, vs, onPick, onClose
     closer.current?.focus()
     const onKey = (e) => {
       if (e.key !== 'Escape') return
+      // (a floor menu, open, closes first)
+      if (root.current?.querySelector('[aria-haspopup][aria-expanded="true"]')) return
       e.preventDefault()
       e.stopImmediatePropagation()
       close()
@@ -118,6 +122,7 @@ export default function FloorViewsCard({ tower, floor, flat, vs, onPick, onClose
   }, [])
 
   const views = [floor.n, vs].map((n) => ({ n, view: viewFloor(tower.id, n) }))
+  const floors = tower.floors.map((f) => f.n)
   const round = 'grid size-11 shrink-0 place-items-center rounded-full border border-ivory/20 bg-forest-950/60 text-ivory backdrop-blur-xl transition-colors duration-300 hover:border-gold hover:bg-gold hover:text-forest-950 active:scale-95'
 
   return createPortal(
@@ -135,23 +140,39 @@ export default function FloorViewsCard({ tower, floor, flat, vs, onPick, onClose
               <PanoramaViewer still scenes={SCENES} active={view.key} autorotate={false} facing={look} />
             </Suspense>
           </div>
-          {/* just its floor, in a quiet pill by the line between the two: the top one's just above it,
-              the lower one's just below, so they read together (the team, Dec 2026) */}
-          <figcaption
-            data-split-in
-            className={`pointer-events-none absolute left-(--gutter) rounded-full bg-forest-950/55 px-4 py-1.5 text-[clamp(0.82rem,1.7vh,1rem)] font-medium tracking-[0.02em] text-ivory ring-1 ring-ivory/15 backdrop-blur-md ${i ? 'top-[clamp(0.6rem,1.6vh,1rem)]' : 'bottom-[clamp(0.6rem,1.6vh,1rem)]'}`}
-          >
-            {floorName(n)}
-          </figcaption>
           {/* (the line between the two) */}
           {i === 0 && <div aria-hidden="true" className="absolute inset-x-0 bottom-0 h-px bg-ivory/40" />}
         </figure>
       ))}
 
-      {/* over both: the floor to compare with, and the way out */}
+      {/* each half's floor, by the line between the two (the top one's just above it, the lower one's
+          just below, so they read together), and either can be changed there (the client, Dec 2026):
+          the top one's menu opens upward, the lower one's downward, each over its own half */}
+      <div className="pointer-events-none absolute inset-x-(--gutter) top-1/2">
+        <FloorMenu
+          floors={floors}
+          current={vs}
+          value={floor.n}
+          onPick={onFloor}
+          up
+          align="left"
+          label="The top view's floor"
+          className="pointer-events-auto absolute bottom-[clamp(0.6rem,1.6vh,1rem)] left-0"
+        />
+        <FloorMenu
+          floors={floors}
+          current={floor.n}
+          value={vs}
+          onPick={onPick}
+          align="left"
+          label="The lower view's floor"
+          className="pointer-events-auto absolute left-0 top-[clamp(0.6rem,1.6vh,1rem)]"
+        />
+      </div>
+
+      {/* over both, the way out */}
       <header data-split-in className="absolute inset-x-(--gutter) top-[calc((var(--chrome-top)-2.75rem)/2)] flex items-center justify-between gap-3">
         <div className="ml-auto flex shrink-0 items-center gap-2">
-          <FloorMenu floors={tower.floors.map((f) => f.n)} current={floor.n} value={vs} onPick={onPick} />
           <button ref={closer} onClick={onClose} aria-label="Close the comparison" title="Close" className={round}>
             <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true">
               <path d="M6 6l12 12M18 6L6 18" />
