@@ -87,8 +87,10 @@ export default function Navigator({ children }) {
   }, [])
 
   useEffect(() => {
+    // Specifications is now the end of Features (the client, Dec 2026): its old address opens them there
+    if (location.pathname.replace(/\/+$/, '') === '/specifications') navigate('/overview?page=promised', { replace: true })
     // an address with no screen (an old /menu link) goes Home
-    if (!idFor(location.pathname)) navigate(pathFor('landing'), { replace: true })
+    else if (!idFor(location.pathname)) navigate(pathFor('landing'), { replace: true })
     else director.current?.run(location)
   }, [location, navigate])
 

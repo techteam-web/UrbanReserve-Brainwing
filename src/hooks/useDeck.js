@@ -6,23 +6,23 @@ import { playIn } from './useIntro'
 gsap.registerPlugin(Observer)
 
 /**
- * A run of slides inside `root` (each a `[data-slide]`, all but the first rendered inside
- * `data-defer`): paged with the controls above the dock (DeckPager), the arrow keys or a swipe
+ * A run of slides inside `root` (each a `[data-slide]`, all but the one it opens on, `start`,
+ * rendered inside `data-defer`): paged with the controls on the page, the arrow keys or a swipe
  * (with `drag`, a mouse dragged across the slide too, for a deck without the controls), never the wheel (a trackpad's flick ran them on by themselves). They only move when asked, and
  * the last leads back round to the first. The new slide fades up over the old one, which stays
  * still beneath it, and its words wait until the old ones have all but gone.
  * Returns the slide on show and the controls, { go(n), next(), prev() }.
  */
-export function useDeck(root, count, { drag = false } = {}) {
-  const cur = useRef(0)
+export function useDeck(root, count, { drag = false, start = 0 } = {}) {
+  const cur = useRef(start)
   const until = useRef(0)
-  const [idx, setIdx] = useState(0)
+  const [idx, setIdx] = useState(start)
   const nav = useRef({ go: () => {}, next: () => {}, prev: () => {} })
 
   useGSAP(
     (context, contextSafe) => {
       const slides = gsap.utils.toArray('[data-slide]')
-      gsap.set(slides.slice(1), { visibility: 'hidden' })
+      gsap.set(slides.filter((_, i) => i !== start), { visibility: 'hidden' })
 
       const go = contextSafe((n) => {
         const now = performance.now()

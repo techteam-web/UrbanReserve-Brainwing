@@ -2,7 +2,9 @@ import { useRef, useState } from 'react'
 import { gsap, useGSAP, reduced } from '../gsap/gsapConfig'
 import { useIntro } from '../hooks/useIntro'
 import { useDeck } from '../hooks/useDeck'
-import { OVERVIEW } from '../data/content'
+import { OVERVIEW, SPEC_PAGES } from '../data/content'
+import { useNav } from '../app/nav'
+import SpecPage from './SpecPage'
 import { Mark } from '../art/Brand'
 import Botanical from '../art/Botanical'
 import SunBirds from '../art/SunBirds'
@@ -111,10 +113,6 @@ function Message({ m, flip = false }) {
 
 const Architect = () => <Message m={OVERVIEW.architect} />
 const LandscapeArchitect = () => <Message m={OVERVIEW.landscapeArchitect} flip />
-
-// the strategic partners, a page each, as the architects have (the photograph's side alternating on)
-const PartnerAjitesh = () => <Message m={OVERVIEW.partners[0]} />
-const PartnerJitendra = () => <Message m={OVERVIEW.partners[1]} flip />
 
 // The architect's vision over the towers he describes: the landscape elevation across the whole
 // screen, a shade from the left (from the foot on a portrait screen), and on it his heading, his line
@@ -263,19 +261,14 @@ function Building() {
   )
 }
 
-// The arrival lobby: the render across the whole screen, a soft shade from the foot and its plant
-// drawn faintly over it, and the heading low on the left in ivory.
+// The arrival lobby: its render across the whole screen, on its own (the client, Dec 2026: no title),
+// a soft shade at the foot for the controls over it.
 function Lobby() {
   const l = OVERVIEW.lobby
   return (
     <div className="absolute inset-0 bg-forest-950 text-ivory">
       <img data-fade src={l.image} alt="The arrival lobby" className="absolute inset-0 h-full w-full object-cover object-[50%_45%]" />
-      <div className="absolute inset-x-0 bottom-0 h-[38vh] bg-linear-to-t from-forest-950/80 via-forest-950/35 to-transparent" />
-      <Botanical kind="star" seed={4} depth={14} className="bottom-0 left-[-4vw] w-[min(60vw,62vh)] text-ivory/15" />
-      {/* the title low on the left, just above the dock (the client, Dec 2026), and smaller */}
-      <h2 data-in className="display absolute bottom-[calc(var(--dock-band)+0.75rem)] left-(--gutter) max-w-[calc(100%-2*var(--gutter)-17rem)] max-sm:max-w-[calc(100%-2*var(--gutter)-7rem)] text-[clamp(1.6rem,min(4.6vh,7vw),3.2rem)] font-normal leading-[1.05] [text-shadow:0_2px_30px_rgb(0_0_0/0.45)] lg:left-[calc(var(--gutter)+2vw)]">
-        {l.title.join(' ')}
-      </h2>
+      <div className="absolute inset-x-0 bottom-0 h-[26vh] bg-linear-to-t from-forest-950/60 to-transparent" />
     </div>
   )
 }
@@ -284,16 +277,18 @@ function Lobby() {
 const SLIDES = [
   { id: 'living', label: 'Living', C: Breaker, light: true },
   { id: 'welcome', label: 'Welcome', C: Welcome },
-  // the people behind it, one after the other: the architect, the landscape architect, the partners
+  // each architect followed by their vision (the client, Dec 2026): the architect, then A Reserve within
+  // the City; the landscape architect, then the landscape's vision and The Sculpted Forest
   { id: 'architect', label: 'Architect', C: Architect, light: true },
-  { id: 'landscape-architect', label: 'Landscape architect', C: LandscapeArchitect, light: true },
-  { id: 'partner-ajitesh', label: 'Ajitesh Vishwakarma', C: PartnerAjitesh, light: true },
-  { id: 'partner-jitendra', label: 'Jitendra Vishwakarma', C: PartnerJitendra, light: true },
   { id: 'vision', label: 'Vision', C: Vision },
+  { id: 'landscape-architect', label: 'Landscape architect', C: LandscapeArchitect, light: true },
   { id: 'landscape', label: 'Landscape', C: Landscape },
   { id: 'forest', label: 'Forest', C: Forest },
   { id: 'building', label: 'Building', C: Building },
   { id: 'lobby', label: 'Lobby', C: Lobby },
+  // and at the end what was Specifications (the client, Dec 2026): the builder's towers as promised and
+  // as delivered (/overview?page=promised opens on the first)
+  ...SPEC_PAGES.map((page, n) => ({ id: page.id, label: page.label, C: () => <SpecPage page={page} n={n} />, light: true })),
 ]
 const Arrow = ({ flip = false }) => (
   <svg viewBox="0 0 24 24" className={`size-4 ${flip ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -338,7 +333,10 @@ function Pager({ idx, nav }) {
 export default function Overview() {
   const root = useRef(null)
   useIntro(root)
-  const { idx, nav } = useDeck(root, SLIDES.length, { drag: true })
+  // (an address may open it on a slide of its own: ?page=promised)
+  const { shown } = useNav()
+  const [start] = useState(() => Math.max(0, SLIDES.findIndex((s) => s.id === new URLSearchParams(shown.search).get('page'))))
+  const { idx, nav } = useDeck(root, SLIDES.length, { drag: true, start })
 
   // the full-screen pictures drift slowly in and out
   useGSAP(
@@ -357,7 +355,7 @@ export default function Overview() {
       className="screen bg-forest-950 select-none [--chrome-bot:calc(var(--dock-band)+var(--watermark-h)+3.5rem)] pointer-fine:cursor-grab pointer-fine:active:cursor-grabbing"
     >
       {SLIDES.map(({ id, C }, i) => (
-        <div key={id} data-slide data-defer={i ? '' : undefined} className="absolute inset-0 overflow-hidden">
+        <div key={id} data-slide data-defer={i === start ? undefined : ''} className="absolute inset-0 overflow-hidden">
           <C />
         </div>
       ))}
