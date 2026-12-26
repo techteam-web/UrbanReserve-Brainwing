@@ -285,10 +285,11 @@ const SLIDES = [
   { id: 'landscape', label: 'Landscape', C: Landscape },
   { id: 'forest', label: 'Forest', C: Forest },
   { id: 'building', label: 'Building', C: Building },
-  { id: 'lobby', label: 'Lobby', C: Lobby },
-  // and at the end what was Specifications (the client, Dec 2026): the builder's towers as promised and
-  // as delivered (/overview?page=promised opens on the first)
+  // then what was Specifications (the client, Dec 2026): the builder's towers as promised and as
+  // delivered (/overview?page=promised opens on the first)
   ...SPEC_PAGES.map((page, n) => ({ id: page.id, label: page.label, C: () => <SpecPage page={page} n={n} />, light: true })),
+  // and the lobby last of all (the client, Dec 2026)
+  { id: 'lobby', label: 'Lobby', C: Lobby },
 ]
 const Arrow = ({ flip = false }) => (
   <svg viewBox="0 0 24 24" className={`size-4 ${flip ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
