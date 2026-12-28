@@ -532,3 +532,11 @@
   .range-dual::-webkit-slider-thumb { width: 24px; height: 24px; margin-top: 0; }
   .range-dual::-moz-range-thumb { width: 20px; height: 20px; }
 }
+
+/* TV mode while the map is on show (World.jsx): no frosted glass. A blur behind a panel is worked out
+   afresh every frame the map moves beneath it, which a TV's graphics can't spare; the panels keep
+   their tint. */
+.tier-tv * {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}

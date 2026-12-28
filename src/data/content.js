@@ -646,10 +646,10 @@ const OC = {
 }
 // Their earlier towers, a short walk from Urban Reserve, as the Location map's Portfolio tab shows them
 // (the client, Dec 2026): pinned where they stand (the team's pins), each card with its photograph as
-// built (What we delivered) and its occupation certificate
+// built (What we delivered, at the card's size: places/portfolio-*) and its occupation certificate
 export const PORTFOLIO = [
-  { name: 'Urban Nest', at: gmaps('19.28943514381574, 72.87647948991031'), photo: { src: img('spec-urban-nest-built') }, note: OC.nest },
-  { name: 'Urban Grandeur', at: gmaps('19.288335347721294, 72.87589225010232'), photo: { src: img('spec-urban-grandeur-built') }, note: OC.grandeur },
+  { name: 'Urban Nest', at: gmaps('19.28943514381574, 72.87647948991031'), photo: { src: img('places/portfolio-urban-nest') }, note: OC.nest },
+  { name: 'Urban Grandeur', at: gmaps('19.288335347721294, 72.87589225010232'), photo: { src: img('places/portfolio-urban-grandeur') }, note: OC.grandeur },
 ]
 
 export const SPEC_PAGES = [

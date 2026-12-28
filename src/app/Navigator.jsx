@@ -4,6 +4,7 @@ import { useLocation, useNavigate } from 'react-router-dom'
 import Curtain from './Curtain'
 import { NavContext, idFor, isPage, pathFor, setIntroDelay } from './nav'
 import { decodeImages } from './decode'
+import { loadScreen } from './screens'
 import { setTransition } from './gate'
 import { ROUTE_GROUND, ROUTE_IMAGES, ROUTE_STEP } from '../data/routes'
 
@@ -44,7 +45,8 @@ function createDirector(initialId, setShown) {
       }
       d.busy = true
       setTransition(true)
-      const ready = decodeImages(imagesFor(to, location.search))
+      // (the page's pictures and its code: see screens.js)
+      const ready = Promise.all([decodeImages(imagesFor(to, location.search)), loadScreen(to)])
       const tl = d.curtain.cover(
         groundFor(to, location.search),
         () => {
@@ -81,8 +83,11 @@ export default function Navigator({ children }) {
     const d = createDirector(idFor(window.location.pathname) ?? 'landing', setShown)
     d.curtain = curtain.current
     director.current = d
-    // warm the likely next screens while the visitor is on the first one
-    const warm = setTimeout(() => ['landing', 'overview'].forEach((r) => decodeImages(ROUTE_IMAGES[r])), 1200)
+    // From Home, Features is the likely next page: its pictures and code start on their way. Opened
+    // on any other page (the map, say), nothing of the others is fetched until it is wanted: a pointer
+    // on its tab, or the page itself.
+    const first = idFor(window.location.pathname) ?? 'landing'
+    const warm = first === 'landing' ? setTimeout(() => (decodeImages(ROUTE_IMAGES.overview), loadScreen('overview')), 1200) : null
     return () => clearTimeout(warm)
   }, [])
 
@@ -119,7 +124,7 @@ export default function Navigator({ children }) {
       },
       searchOf: (id) => director.current?.searches[id] ?? '',
       // decodes a screen's images ahead of a likely visit (a pointer resting on its tab)
-      warm: (id) => decodeImages(imagesFor(id, director.current?.searches[id] ?? '')),
+      warm: (id) => (decodeImages(imagesFor(id, director.current?.searches[id] ?? '')), loadScreen(id)),
     }),
     [route, shown, navigate, location],
   )

@@ -131,6 +131,11 @@ const FIT = {
   tall: 'object-cover wide:object-contain wide:px-(--gutter) wide:py-[calc(var(--chrome-top)+var(--tabs)+0.75rem)]',
 }
 
+// The slides whose pictures are fetched: the one on show and those either side (one back, two on),
+// and any already seen, which stay. Not every picture at once (the page used to fetch them all, some
+// 14 MB, on arriving, which a TV's link and memory paid for).
+const around = (seen, n, count) => new Set([...seen, ...[-1, 0, 1, 2].map((d) => (n + d + count) % count)])
+
 function Slides({ tab, start, onShow }) {
   const ref = useRef(null)
   const cur = useRef(start)
@@ -139,6 +144,7 @@ function Slides({ tab, start, onShow }) {
   // the name on show, which trades over halfway through a turn (the counter moves at once)
   const [shown, setShown] = useState(start)
   const photos = tab.photos
+  const [near, setNear] = useState(() => around([], start, photos.length))
   const nav = useRef({ next: () => {}, prev: () => {} })
 
   useGSAP(
@@ -153,6 +159,7 @@ function Slides({ tab, start, onShow }) {
         const to = slides[n]
         cur.current = n
         setIdx(n)
+        setNear((seen) => around(seen, n, photos.length))
         onShow(n)
         if (reduced()) {
           gsap.set(from, { autoAlpha: 0, zIndex: 0 })
@@ -236,8 +243,8 @@ function Slides({ tab, start, onShow }) {
         {photos.map((ph, i) => (
           <div key={ph.image} data-slide className="invisible absolute inset-0 overflow-hidden">
             <div data-pic className="absolute inset-0 will-change-transform">
-              {ph.blur && <img src={ph.blur} alt="" aria-hidden="true" decoding="async" className="absolute inset-0 size-full scale-110 object-cover blur-2xl brightness-[0.7]" />}
-              <img src={ph.image} alt={ph.label} fetchPriority={i === start ? 'high' : 'low'} decoding="async" className={`absolute inset-0 size-full ${FIT[ph.fit] ?? 'object-cover'}`} />
+              {ph.blur && near.has(i) && <img src={ph.blur} alt="" aria-hidden="true" decoding="async" className="absolute inset-0 size-full scale-110 object-cover blur-2xl brightness-[0.7]" />}
+              <img src={near.has(i) ? ph.image : undefined} alt={ph.label} fetchPriority={i === start ? 'high' : 'low'} decoding="async" className={`absolute inset-0 size-full ${FIT[ph.fit] ?? 'object-cover'}`} />
             </div>
           </div>
         ))}

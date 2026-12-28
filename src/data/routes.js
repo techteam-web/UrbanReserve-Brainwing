@@ -1,4 +1,4 @@
-import { AMENITY_LEVELS, AMENITY_RENDERS, GALLERY, comparison, FLOOR_PLANS, img, isFinder, LANDING, LOCATION, towerFloor, unitOf, UNITS } from './content.js'
+import { AMENITY_LEVELS, AMENITY_RENDERS, GALLERY, comparison, FLOOR_PLANS, img, isFinder, LANDING, LOCATION, OVERVIEW, towerFloor, unitOf, UNITS } from './content.js'
 import { BUILDING, pickedFloor } from './residences.js'
 
 // What the page transition (src/app/Navigator.jsx) needs to know of each screen. A value that is a
@@ -33,10 +33,14 @@ export const ROUTE_STEP = {
 }
 
 // Images decoded behind the curtain before each screen is revealed.
-const I = (...names) => names.map(img)
+// (Features' are every picture its slides' own data name, found there so the list can't go stale as
+// they change, and the sun's felt (art/SunBirds.jsx); not the closing pages', the promised and the
+// delivered, the last of its slides)
+const picturesIn = (value) =>
+  typeof value === 'string' ? (value.startsWith('/assets/img/') ? [value] : []) : value && typeof value === 'object' ? Object.values(value).flatMap(picturesIn) : []
 export const ROUTE_IMAGES = {
   landing: [LANDING.image],
-  overview: [...I('forest', 'team-kaushik-patel', 'team-hrishikesh-phadke', 'sapling-hands', 'leaf-texture', 'tower-day', 'tower-evening', 'building-dusk', 'lobby', 'sun-felt')],
+  overview: [...new Set([...picturesIn(OVERVIEW), img('sun-felt')])],
   residences: (search) => {
     const compared = comparison(search)
     if (compared) return compared.homes.map((h) => (compared.views ? `${h.floor.tiles}/preview.jpg` : h.unit.plan))

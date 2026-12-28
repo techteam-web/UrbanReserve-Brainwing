@@ -242,6 +242,55 @@ export async function loadMapSurely(gl, { tries = 4, gone = () => false, ...opti
  * `tree` is the map's own round tree, for the reserve's plot (see the reserve's plantForest). Every
  * tree about the reserve is the map's own, round and light (the client, Dec 2026: no leafy models).
  */
+// the share of the map's trees kept, the nearest to the reserve (see thinTrees): half, and a fifth (about
+// the kilometre round the reserve) with the TV's set (TVs, phones and tablets), whose graphics the trees
+// weigh on most (measured, Dec 2026: 3.4 times the frame rate of all of them on a weak GPU)
+const TREE_SHARE = { high: 0.5, tv: 0.2 }
+
+function thinTrees(group, share) {
+  const meshes = []
+  group.traverse((o) => o.isInstancedMesh && o.name.startsWith('Trees_') && o.count && meshes.push(o))
+  if (!meshes.length) return
+  const m4 = new THREE.Matrix4()
+  const at = new THREE.Vector3()
+  // (each tree's distance from the reserve, across the ground: the scene is z up, the reserve at 0)
+  const far = new Map(
+    meshes.map((o) => {
+      const d = new Float32Array(o.count)
+      for (let i = 0; i < o.count; i++) {
+        o.getMatrixAt(i, m4)
+        at.setFromMatrixPosition(m4).applyMatrix4(o.matrixWorld)
+        d[i] = Math.hypot(at.x, at.y)
+      }
+      return [o, d]
+    }),
+  )
+  const crowns = meshes.filter((o) => o.name.startsWith('Trees_Crowns')).flatMap((o) => Array.from(far.get(o)))
+  if (!crowns.length) return
+  crowns.sort((a, b) => a - b)
+  const reach = crowns[Math.min(crowns.length - 1, Math.floor(crowns.length * share))]
+  const pack = (a, keep) => {
+    const n = a.itemSize
+    const out = new a.array.constructor(keep.length * n)
+    keep.forEach((src, k) => out.set(a.array.subarray(src * n, src * n + n), k * n))
+    return new THREE.InstancedBufferAttribute(out, n, a.normalized)
+  }
+  for (const o of meshes) {
+    const d = far.get(o)
+    const keep = []
+    for (let i = 0; i < o.count; i++) if (d[i] <= reach) keep.push(i)
+    if (keep.length === o.count) continue
+    o.instanceMatrix = pack(o.instanceMatrix, keep)
+    if (o.instanceColor) o.instanceColor = pack(o.instanceColor, keep)
+    // (any other value a tree carries, kept with it)
+    for (const [name, a] of Object.entries(o.geometry.attributes)) if (a.isInstancedBufferAttribute) o.geometry.setAttribute(name, pack(a, keep))
+    o.count = keep.length
+    o.visible = keep.length > 0
+    o.computeBoundingBox()
+    o.computeBoundingSphere()
+  }
+}
+
 export async function loadMap(gl, { onProgress, quality = 'high', attempt = 0 } = {}) {
   const ktx = new KTX2Loader().setTranscoderPath('/basis/')
   ktx.detectSupport({ extensions: { has: (n) => Boolean(gl.getExtension(n)), get: (n) => gl.getExtension(n) } })
@@ -346,6 +395,13 @@ export async function loadMap(gl, { onProgress, quality = 'high', attempt = 0 } 
     if (!tree.crown && o.name.startsWith('Trees_Crowns_Round')) tree.crown = sample(o)
     if (!tree.trunk && o.name.startsWith('Trees_Trunks')) tree.trunk = sample(o)
   })
+
+  // Half the map's trees, the nearest to the reserve, and none beyond (the client, Dec 2026): the
+  // trees were some two thirds of everything drawn and 40% of the GPU's work each frame (measured, Dec
+  // 2026), most of it in the forest kilometres off, where the ground's own green carries it. The
+  // distance that keeps half the crowns is found; every crown, cone and trunk beyond it goes, the rest
+  // packed together so the GPU never touches those left out. (After the plot's tree is sampled above.)
+  thinTrees(group, TREE_SHARE[quality] ?? TREE_SHARE.high)
 
   const sky = new THREE.Mesh(
     new THREE.SphereGeometry(40000, 32, 16),

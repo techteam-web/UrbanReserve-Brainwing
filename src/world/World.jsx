@@ -9,7 +9,8 @@ import { groundZ, heights } from './map/ground'
 import { createReserve } from './scene'
 import { createClouds } from './clouds'
 import { createBirds } from './birds'
-import { isTV, MAP_QUALITY } from './quality'
+import { startMeter } from './meter'
+import { gpuName, isTV, MAP_QUALITY } from './quality'
 import { createDirector, heightScale } from './camera'
 import { SUN } from './light'
 import { toLocal } from './geo'
@@ -111,6 +112,13 @@ export default function World({ stop, inset, night = false, hotspots = true, onS
 
     // Builds the world and returns its cleanup.
     function begin() {
+      // The map and the tower are packed (meshopt) and the map's textures compressed (KTX2), and both
+      // decoders need WebAssembly, which has no stand-in: without it (only the oldest browsers, which
+      // lack WebGL 2 as well), the page's picture of the map straight away, not after retries.
+      if (typeof WebAssembly !== 'object') {
+        report.current?.('failed')
+        return
+      }
       let map
       try {
         map = createStage({
@@ -151,6 +159,8 @@ export default function World({ stop, inset, night = false, hotspots = true, onS
       let pin = 1
       let rem = 16
       const measure = () => {
+        // (none once the page has gone: the stage can report a last resize as it is taken down)
+        if (!overlay.current) return
         size = [overlay.current.clientWidth, overlay.current.clientHeight]
         pin = parseFloat(getComputedStyle(overlay.current).getPropertyValue('--pin')) || 1
         rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16
@@ -290,6 +300,11 @@ export default function World({ stop, inset, night = false, hotspots = true, onS
 
       // the reserve, on the map's model, whose water and ground stand in for the scene's own
       const reserve = createReserve({ places: PLACES, shadows: !lite() && !isTV, sea: false, ground: false, onFrame, onProgress: progress })
+      // TV mode: no frosted glass over the map while it is on show (a blur behind a panel is worked out
+      // afresh every frame the map moves under it); the panels keep their tint (index.css, .tier-tv)
+      if (isTV) document.documentElement.classList.add('tier-tv')
+      // ?fps in the address: a meter in the corner, for trying the map on a TV (see meter.js)
+      const stopMeter = new URLSearchParams(window.location.search).has('fps') ? startMeter({ stats: reserve.stats, scale: map.getScale, tier: `${isTV ? 'tv' : 'high'} / map ${MAP_QUALITY}`, gpu: gpuName(map.gl) }) : null
       // The map itself, downloading now: the model, its baked textures, its ground's heights; the
       // drives to each place go on it once the heights are in. Each frame the sky follows the camera,
       // the water moves and the drives' lines take the zoom's widths.
@@ -608,6 +623,8 @@ export default function World({ stop, inset, night = false, hotspots = true, onS
         cloudCanvas.remove()
         birds?.dispose()
         birdCanvas.remove()
+        stopMeter?.()
+        document.documentElement.classList.remove('tier-tv')
       }
     }
   }, [placeLabels])
