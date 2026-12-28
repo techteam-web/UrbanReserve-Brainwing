@@ -14,6 +14,8 @@ const ICON_PATHS = {
   plan: 'M4 4h16v16H4zM4 11h7V4M11 11v4M15 20v-6h5M15 11h5',
   spark: 'M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5L18 18M18 6l-2.5 2.5M8.5 15.5L6 18',
   compare: 'M4 5h7v14H4zM13 5h7v14h-7M8 9v6M16 9v6',
+  // a tower with a tick on it (the builder's delivered towers, the Location map's Portfolio)
+  portfolio: 'M6 20.5V5.5L12 3l6 2.5v15M3.5 20.5h17M9.5 8.5h.01M14.5 8.5h.01M9.5 12h.01M14.5 12h.01M10 16.5l1.5 1.5 3-3',
   // the dock's sections
   home: 'M3.5 11.5L12 4.5l8.5 7M5.5 10v9.5h13V10M10 19.5v-5h4v5',
   overview: 'M9 4.5H7A1.5 1.5 0 005.5 6v13A1.5 1.5 0 007 20.5h10a1.5 1.5 0 001.5-1.5V6A1.5 1.5 0 0017 4.5h-2M9 3.5h6v3H9zM9 13.5l2 2 4-4.5',

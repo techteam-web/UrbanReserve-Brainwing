@@ -1,4 +1,4 @@
-import { LOCATION, SITE } from '../data/content'
+import { LOCATION, PORTFOLIO, SITE } from '../data/content'
 import ROUTES from '../data/routes.json'
 import { bearing, distance, rotate, toLngLat, toLocal } from './geo'
 import { TOWERS } from './site'
@@ -7,8 +7,12 @@ import { TOWERS } from './site'
 const fresh = distance(ROUTES.origin, SITE.at) < 1
 if (!fresh && import.meta.env.DEV) console.warn('src/data/routes.json was made for another SITE; run `npm run routes`.')
 
-// Every place with its brochure travel time and, when available, its road route from the reserve.
-export const PLACES = LOCATION.rings.flatMap((r) => r.places.map((p) => ({ ...p, mins: r.mins, route: fresh ? (ROUTES.routes[p.name] ?? null) : null })))
+// Every place with its brochure travel time and, when available, its road route from the reserve;
+// then the builder's own delivered towers (the Portfolio), which have neither, but a photo and an OC.
+export const PLACES = [
+  ...LOCATION.rings.flatMap((r) => r.places.map((p) => ({ ...p, mins: r.mins, route: fresh ? (ROUTES.routes[p.name] ?? null) : null }))),
+  ...PORTFOLIO.map((p) => ({ ...p, type: 'portfolio', mins: null, route: null })),
+]
 
 // The roads the map lights, with their paths and each point's width in metres (scripts/routes.mjs),
 // and which place stands for each.
@@ -22,6 +26,9 @@ export const litCorridors = () => CORRIDORS.map((c, i) => i)
 
 // The kinds of place, in the order the page offers them, with their labels there.
 export const KINDS = [
+  // (in the Overview's place, the client, Dec 2026: the overview is where the map rests, and comes back
+  // to at a tap on the map itself)
+  ['portfolio', 'Portfolio'],
   ['school', 'Schools'],
   ['hospital', 'Hospitals'],
   ['mall', 'Shopping'],

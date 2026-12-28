@@ -11,6 +11,7 @@ import Landing from './screens/Landing'
 import Overview from './screens/Overview'
 import Residences from './screens/Residences'
 import Amenities from './screens/Amenities'
+import Gallery from './screens/Gallery'
 import Views from './screens/Views'
 import Location from './screens/Location'
 
@@ -24,6 +25,7 @@ function Stage() {
         <Route path="/overview" element={<Overview />} />
         <Route path="/residences" element={<Residences />} />
         <Route path="/amenities" element={<Amenities />} />
+        <Route path="/gallery" element={<Gallery />} />
         <Route path="/views" element={<Views />} />
         <Route path="/location" element={<Location />} />
         <Route path="*" element={<Navigate to="/" replace />} />

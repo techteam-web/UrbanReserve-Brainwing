@@ -4,6 +4,7 @@ import { playClick, preloadClick } from '../app/sound'
 import { useIntro } from '../hooks/useIntro'
 import { LOCATION } from '../data/content'
 import { Icon, Swap } from '../components/ui'
+import { decodeImages } from '../app/decode'
 import { gsap, reduced } from '../gsap/gsapConfig'
 import { Mark } from '../art/Brand'
 import { KINDS, PLACES, isHood, kindIndices, kindOf, placeIndex } from '../world/stops'
@@ -11,7 +12,7 @@ import { KINDS, PLACES, isHood, kindIndices, kindOf, placeIndex } from '../world
 const World = lazy(() => import('../world/World'))
 
 // a kind of place, singular
-const TYPE = { school: 'School', hospital: 'Hospital', mall: 'Shopping', club: 'Club', road: 'Connectivity', airport: 'Airport' }
+const TYPE = { school: 'School', hospital: 'Hospital', mall: 'Shopping', club: 'Club', road: 'Connectivity', portfolio: 'Delivered by the builder' }
 const kindLabel = (type) => KINDS.find(([t]) => t === type)?.[1] ?? type
 
 // Phones and portrait tablets stack the page; the map then frames its subject above the sheet. A
@@ -227,7 +228,7 @@ function PlacesBar({ show, stop, open, onOpen, onStop, barRef, quiet = false, ve
                     className={`flex w-full items-center gap-[clamp(0.75rem,2vw,2rem)] rounded-[0.6rem] px-3 py-[clamp(0.45rem,1.1vh,0.7rem)] text-left outline-none transition-colors duration-300 focus-visible:ring-1 focus-visible:ring-gold-lit/70 ${on ? 'bg-gold text-forest-950' : 'hover:bg-gold/20'}`}
                   >
                     <span className={`font-display text-[clamp(1rem,2.2vh,1.4rem)] leading-tight ${on ? 'text-forest-950' : 'text-ivory'}`}>{p.name}</span>
-                    <span className={`ml-auto whitespace-nowrap font-display text-[clamp(0.85rem,1.8vh,1.05rem)] italic ${on ? 'text-forest-950/80' : 'text-gold-lit'}`}>{p.mins} min</span>
+                    <span className={`ml-auto whitespace-nowrap font-display text-[clamp(0.85rem,1.8vh,1.05rem)] italic ${on ? 'text-forest-950/80' : 'text-gold-lit'}`}>{p.mins == null ? 'Delivered' : `${p.mins} min`}</span>
                   </button>
                 </li>
               )
@@ -236,12 +237,6 @@ function PlacesBar({ show, stop, open, onOpen, onStop, barRef, quiet = false, ve
         </div>
       )}
       <nav aria-label="Places nearby" className="flex items-stretch gap-0.5 in-data-vertical:flex-col rounded-[0.95rem] border border-ivory/12 bg-forest-950/70 p-1 shadow-[0_24px_60px_-24px_rgb(0_0_0/0.8)] backdrop-blur-xl sm:gap-1">
-        <BarButton label="Overview" on={stop === 'neighbourhood'} onClick={() => (onOpen(null), onStop('neighbourhood'))} aria-pressed={stop === 'neighbourhood'}>
-          <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.4" aria-hidden="true">
-            <circle cx="12" cy="12" r="3" />
-            <circle cx="12" cy="12" r="8.5" strokeDasharray="1.5 2.5" />
-          </svg>
-        </BarButton>
         {KINDS.map(([type, label]) => (
           <BarButton
             key={type}
@@ -262,13 +257,32 @@ function PlacesBar({ show, stop, open, onOpen, onStop, barRef, quiet = false, ve
   )
 }
 
-// The card of the place on show: what it is, how long the drive, how far, and which way. It comes in
-// only once a place has been picked.
+// A place's photo (a delivered tower's, upright, in a taller box: `tall`), in a box of a set shape so the card's height is known before the picture comes
+// (the map frames itself around the card): across the top of the card
+// credit in a corner, as its licence asks, on a desktop; a small one beside the name on a tablet or phone
+// (PHONE), the credit at the card's foot, so the card stays clear of the map.
+const PHONE = 'max-lg:block'
+function PlacePhoto({ photo, name, small = false, tall = false }) {
+  if (small)
+    return <img data-swap src={photo.src} alt={name} decoding="async" className={`hidden aspect-[4/3] w-[clamp(4.5rem,22vw,8rem)] shrink-0 bg-forest-900 object-cover ${PHONE}`} />
+  return (
+    <figure data-swap className={`relative mb-[1.8vh] overflow-hidden bg-forest-900 max-lg:hidden ${tall ? 'aspect-[4/3]' : 'aspect-[16/9]'}`}>
+      <img src={photo.src} alt={name} decoding="async" className={`absolute inset-0 size-full object-cover ${tall ? 'object-[50%_35%]' : ''}`} />
+      {photo.credit && (
+        <figcaption className="absolute bottom-0 right-0 max-w-full truncate bg-forest-950/60 px-1.5 py-0.5 text-[0.55rem] leading-tight text-ivory/70">{photo.credit}</figcaption>
+      )}
+    </figure>
+  )
+}
+
+// The card of the place on show: what it is, how long the drive, how far, and which way (a delivered
+// tower: its photo and its occupation certificate). It comes in only once a place has been picked.
 function PlaceCard({ stop, onClose }) {
   const p = PLACES[placeIndex(stop)]
   if (!p) return null
   return (
     <>
+      {p.photo && <PlacePhoto photo={p.photo} name={p.name} tall={p.type === 'portfolio'} />}
       <div className="flex items-start justify-between gap-3">
         <div data-swap className="flex items-center gap-3">
           <span className="grid size-10 shrink-0 place-items-center rounded-full bg-sand text-white [@media(max-height:32rem)]:size-7">
@@ -287,25 +301,40 @@ function PlaceCard({ stop, onClose }) {
           </svg>
         </button>
       </div>
-      <h3 data-swap className="display mt-[1.6vh] text-[clamp(1.35rem,3.1vh,2.1rem)] font-normal [@media(max-height:32rem)]:mt-1.5 [@media(max-height:32rem)]:text-[1.15rem] [@media(max-height:32rem)]:leading-tight">{p.name}</h3>
-      <div data-swap className="mt-[1.6vh] flex items-end gap-[clamp(1rem,1.6vw,1.75rem)] [@media(max-height:32rem)]:mt-2">
-        <p className="flex items-baseline gap-2.5">
-          <span className="font-display text-[clamp(2.6rem,7vh,4.6rem)] italic leading-none text-gold-lit [@media(max-height:32rem)]:text-[2rem]">{p.mins}</span>
-          <span className="label text-[0.6rem] text-ivory/60">min drive</span>
-        </p>
-        {p.route && (
-          <p className="flex items-baseline gap-2.5 border-l border-ivory/15 pl-[clamp(1rem,1.6vw,1.75rem)]">
-            <span className="font-display text-[clamp(1.8rem,4.6vh,3rem)] leading-none text-ivory [@media(max-height:32rem)]:text-[1.5rem]">{p.route.km}</span>
-            <span className="label text-[0.6rem] text-ivory/60">km by road</span>
-          </p>
-        )}
+      <div className="mt-[1.6vh] flex items-start justify-between gap-3 [@media(max-height:32rem)]:mt-1.5">
+        <h3 data-swap className="display text-[clamp(1.35rem,3.1vh,2.1rem)] font-normal [@media(max-height:32rem)]:text-[1.15rem] [@media(max-height:32rem)]:leading-tight">{p.name}</h3>
+        {p.photo && <PlacePhoto photo={p.photo} name={p.name} small />}
       </div>
+      {/* a delivered tower: its occupation certificate, in the drive's place */}
+      {p.note ? (
+        <p data-swap className="mt-[1.6vh] flex items-start gap-2.5 [@media(max-height:32rem)]:mt-2">
+          <span className="mt-[0.55em] h-0.5 w-5 shrink-0 rounded-full bg-ember" />
+          <span>
+            <span className="block font-display text-[clamp(1.15rem,2.6vh,1.6rem)] leading-tight text-gold-lit [@media(max-height:32rem)]:text-[1rem]">{p.note[0]}</span>
+            <span className="label mt-1 block text-[0.6rem] text-ivory/60">{p.note[1]}</span>
+          </span>
+        </p>
+      ) : (
+        <div data-swap className="mt-[1.6vh] flex items-end gap-[clamp(1rem,1.6vw,1.75rem)] [@media(max-height:32rem)]:mt-2">
+          <p className="flex items-baseline gap-2.5">
+            <span className="font-display text-[clamp(2.6rem,7vh,4.6rem)] italic leading-none text-gold-lit [@media(max-height:32rem)]:text-[2rem]">{p.mins}</span>
+            <span className="label text-[0.6rem] text-ivory/60">min drive</span>
+          </p>
+          {p.route && (
+            <p className="flex items-baseline gap-2.5 border-l border-ivory/15 pl-[clamp(1rem,1.6vw,1.75rem)]">
+              <span className="font-display text-[clamp(1.8rem,4.6vh,3rem)] leading-none text-ivory [@media(max-height:32rem)]:text-[1.5rem]">{p.route.km}</span>
+              <span className="label text-[0.6rem] text-ivory/60">km by road</span>
+            </p>
+          )}
+        </div>
+      )}
       {p.route?.via && (
         <p data-swap className="mt-[1.4vh] flex items-center gap-2 text-[clamp(0.78rem,1.55vh,0.92rem)] text-ivory/60 [@media(max-height:32rem)]:mt-1.5 [@media(max-height:32rem)]:text-[0.7rem]">
           <span className="h-0.5 w-5 shrink-0 rounded-full bg-ember" />
           From Urban Reserve via {p.route.via}
         </p>
       )}
+      {p.photo?.credit && <p className={`mt-2 hidden text-[0.55rem] text-ivory/40 ${PHONE}`}>{p.photo.credit}</p>}
     </>
   )
 }
@@ -411,6 +440,11 @@ export default function Location() {
   const headRef = useRef(null)
   const barRef = useRef(null)
   const cardRef = useRef(null)
+  // the places' photos start on their way once the map is up, for their cards to open with them
+  useEffect(() => {
+    const t = setTimeout(() => decodeImages(PLACES.flatMap((p) => (p.photo ? [p.photo.src] : []))), 5000)
+    return () => clearTimeout(t)
+  }, [])
   const [inset, setInset] = useState(null)
   // the kind whose places are open in the list over the bar
   const [open, setOpen] = useState(null)
@@ -421,6 +455,22 @@ export default function Location() {
   }, [])
   // the card comes in only for a place picked
   const picked = placeIndex(stop) >= 0
+  // The overview is where the map rests (it has no tab of its own): a tap on the map itself, anywhere
+  // off the pins, the bar and the card, glides back to it, its list put away. A drag that turns the
+  // map is not a tap: the pointer must come up where it went down, and soon.
+  const tap = useRef(null)
+  const onMapDown = (e) => {
+    tap.current = e.isPrimary && e.target.tagName === 'CANVAS' ? { x: e.clientX, y: e.clientY, at: performance.now() } : null
+  }
+  const onMapUp = (e) => {
+    const t = tap.current
+    tap.current = null
+    // (it starts on the map; it ends on its box, which takes the pointer as the map turns)
+    if (!t) return
+    if (Math.hypot(e.clientX - t.x, e.clientY - t.y) > 8 || performance.now() - t.at > 600) return
+    setOpen(null)
+    if (stop !== 'neighbourhood') go('neighbourhood')
+  }
 
   // a phone's or upright tablet's map frames its subject in the room the page leaves it (measureInset),
   // measured again as the screen turns or resizes, and as a card comes and goes
@@ -445,7 +495,7 @@ export default function Location() {
   return (
     // over the daylight map the page's dark glass is slate, not forest green, as the Rustomjee app's
     // panels are: its forest tones are remapped for everything inside (the panels, the bar, the pins)
-    <section ref={root} onClickCapture={click} style={SLATE} className="screen bg-forest-950 text-ivory [--bar-h:4.25rem] [@media(max-height:32rem)]:[--bar-h:3.4rem]">
+    <section ref={root} onClickCapture={click} onPointerDown={onMapDown} onPointerUp={onMapUp} style={SLATE} className="screen bg-forest-950 text-ivory [--bar-h:4.25rem] [@media(max-height:32rem)]:[--bar-h:3.4rem]">
       {world === 'failed' ? (
         <div className="absolute inset-0">
           <img src={LOCATION.map} alt="Map of landmarks around Urban Reserve" className="h-full w-full object-cover opacity-60" />

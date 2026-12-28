@@ -21,7 +21,7 @@ export function Pin({ place, active, dim, onClick }) {
       onClick={onClick}
       data-lit={active}
       className={`group pointer-events-auto relative flex origin-bottom -translate-x-1/2 -translate-y-full scale-(--pin,1) flex-col items-center transition-opacity duration-700 ${dim ? 'opacity-40 hover:opacity-100' : ''}`}
-      aria-label={`${place.name}, ${place.mins} minutes away`}
+      aria-label={place.mins == null ? place.name : `${place.name}, ${place.mins} minutes away`}
     >
       {/* with no room for it (World marks the anchor data-compact), the pill gives way to the dot */}
       <span
@@ -33,11 +33,12 @@ export function Pin({ place, active, dim, onClick }) {
         <span className={`grid size-9 shrink-0 place-items-center rounded-full transition-colors duration-500 ${active ? 'bg-gold text-forest-950' : 'bg-sand text-white'}`}>
           <Icon name={place.icon ?? place.type} className="size-[1.15rem]" />
         </span>
-        <span className="whitespace-nowrap font-display text-[1.2rem] italic leading-none text-gold-lit">{place.mins} min</span>
+        {/* (a delivered tower, with no drive to give, shows its name here and nothing beside it) */}
+        <span className="whitespace-nowrap font-display text-[1.2rem] italic leading-none text-gold-lit">{place.mins == null ? place.name : `${place.mins} min`}</span>
         {/* (on a phone on its side, too short for the pills of a few places side by side, just the
             minutes: the place's name is on its card, a tap away) */}
         <span
-          className={`label grid whitespace-nowrap text-[0.74rem] tracking-[0.16em] text-ivory transition-[grid-template-columns,opacity] duration-500 [@media(max-height:32rem)]:hidden ${
+          className={`label grid whitespace-nowrap text-[0.74rem] tracking-[0.16em] text-ivory transition-[grid-template-columns,opacity] duration-500 [@media(max-height:32rem)]:hidden ${place.mins == null ? 'hidden' : ''} ${
             active ? 'grid-cols-[1fr] opacity-100' : 'grid-cols-[0fr] opacity-0 group-hover:grid-cols-[1fr] group-hover:opacity-100'
           }`}
         >

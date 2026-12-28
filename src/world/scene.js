@@ -11,7 +11,7 @@ import { SITE } from '../data/content'
 import { forest, PONDS, STRETCH } from './site'
 import { duskSky, glassSky, skyEnvironment } from './textures'
 import { createBridges } from './bridges'
-import { paintFacade, stretchTowers } from './facade'
+import { paintFacade, standOut, stretchTowers } from './facade'
 import { rotate, toLngLat, toLocal } from './geo'
 import { HDRI, SUN, SUN_AZ } from './light'
 import { createBoats, createWater, prepareBoat } from './water'
@@ -98,6 +98,8 @@ function loadModels(names, onEach) {
 // walls back that way let the panes and frames recessed behind them poke through every window's
 // edge, in ragged teeth. (The streaks all over the towers were their own shadow: see build().)
 const WALL_GLOW = 0.26
+// how far the trim stands off the walls (m): see standOut in facade.js
+const TRIM_OUT = 0.03
 // the building's flat, plain parts, the only ones that take its shadow (see build())
 const FLAT = ['roof', 'paving', 'green']
 const LOOKS = {
@@ -308,11 +310,18 @@ export function createReserve({ places, shadows = true, sea = true, ground: catc
       if (look === 'wall') o.geometry = paintFacade(o.geometry, o.matrixWorld)
       // (the towers taller on the map: see site.js. A copy, so the model kept for later visits is as it was)
       o.geometry = stretchTowers(o.geometry, o.matrixWorld, STRETCH)
+      // (the trim stood 3 cm off the walls it lies on: see standOut)
+      if (look === 'trim') o.geometry = standOut(o.geometry, o.matrixWorld, TRIM_OUT)
       o.material = new THREE.MeshStandardMaterial(LOOKS[look])
-      // the walls' glow is their own colour's, not a white wash over it
-      if (look === 'wall') o.material.onBeforeCompile = (sh) => (sh.fragmentShader = sh.fragmentShader.replace('vec3 totalEmissiveRadiance = emissive;', 'vec3 totalEmissiveRadiance = emissive * vColor.rgb;'))
-      if (LOOKS[look]?.metalness) metals.push(o.material)
-      ;(looked[look] ??= []).push(o.material)
+      // the walls in two groups (paintFacade): their body, and the panels and dark ends that lie on it,
+      // drawn a hair in front (a constant offset, as the trim's, half its size)
+      if (look === 'wall') o.material = [o.material, new THREE.MeshStandardMaterial({ ...LOOKS.wall, polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: -4 })]
+      for (const m of [o.material].flat()) {
+        // the walls' glow is their own colour's, not a white wash over it
+        if (look === 'wall') m.onBeforeCompile = (sh) => (sh.fragmentShader = sh.fragmentShader.replace('vec3 totalEmissiveRadiance = emissive;', 'vec3 totalEmissiveRadiance = emissive * vColor.rgb;'))
+        if (LOOKS[look]?.metalness) metals.push(m)
+        ;(looked[look] ??= []).push(m)
+      }
       // It casts its shadow, but only its flat parts take one. The sun's shadow map is spread over
       // the whole plot (some 15 cm a texel), coarser than the balconies, fins and frames are deep:
       // on the facade they shadowed it in streaks that crawled as the camera circled, which read as
