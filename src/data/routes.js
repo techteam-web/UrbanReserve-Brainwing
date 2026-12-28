@@ -1,4 +1,4 @@
-import { AMENITY_RENDERS, AMENITY_LEVELS, comparison, FLOOR_PLANS, img, isFinder, LANDING, LOCATION, towerFloor, unitOf, UNITS } from './content.js'
+import { AMENITY_LEVELS, AMENITY_RENDERS, GALLERY, comparison, FLOOR_PLANS, img, isFinder, LANDING, LOCATION, OVERVIEW, towerFloor, unitOf, UNITS } from './content.js'
 import { BUILDING, pickedFloor } from './residences.js'
 
 // What the page transition (src/app/Navigator.jsx) needs to know of each screen. A value that is a
@@ -14,6 +14,7 @@ export const ROUTE_GROUND = {
   // the towers are dark; a floor, the unit finder and its comparisons paper
   residences: (search) => (comparison(search) || isFinder(search) || pickedFloor(search) ? PAPER : FOREST),
   amenities: 'var(--color-forest-900)',
+  gallery: 'var(--color-forest-900)',
   views: FOREST,
   location: PAPER,
 }
@@ -32,10 +33,14 @@ export const ROUTE_STEP = {
 }
 
 // Images decoded behind the curtain before each screen is revealed.
-const I = (...names) => names.map(img)
+// (Features' are every picture its slides' own data name, found there so the list can't go stale as
+// they change, and the sun's felt (art/SunBirds.jsx); not the closing pages', the promised and the
+// delivered, the last of its slides)
+const picturesIn = (value) =>
+  typeof value === 'string' ? (value.startsWith('/assets/img/') ? [value] : []) : value && typeof value === 'object' ? Object.values(value).flatMap(picturesIn) : []
 export const ROUTE_IMAGES = {
   landing: [LANDING.image],
-  overview: [...I('forest', 'team-kaushik-patel', 'team-hrishikesh-phadke', 'sapling-hands', 'leaf-texture', 'tower-day', 'tower-evening', 'building-dusk', 'lobby', 'sun-felt')],
+  overview: [...new Set([...picturesIn(OVERVIEW), img('sun-felt')])],
   residences: (search) => {
     const compared = comparison(search)
     if (compared) return compared.homes.map((h) => (compared.views ? `${h.floor.tiles}/preview.jpg` : h.unit.plan))
@@ -52,6 +57,14 @@ export const ROUTE_IMAGES = {
     const level = AMENITY_LEVELS.find((l) => l.plan && l.id === q.get('level'))
     if (level) return [level.plan]
     return [(AMENITY_RENDERS[Number(q.get('see'))] ?? AMENITY_RENDERS[0]).image]
+  },
+  // a level's plan, or the render a gallery tab is on (see the Gallery's address)
+  gallery: (search) => {
+    const q = new URLSearchParams(search)
+    const level = AMENITY_LEVELS.find((l) => l.plan && l.id === q.get('level'))
+    if (level) return [level.plan]
+    const photos = (GALLERY.find((t) => t.id === q.get('tab')) ?? GALLERY[0]).photos
+    return [(photos[Number(q.get('see'))] ?? photos[0]).image]
   },
   views: (search) => [`${towerFloor(search).floor.tiles}/preview.jpg`],
   location: [LOCATION.map],

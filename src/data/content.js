@@ -19,6 +19,8 @@ export const SECTIONS = [
   { id: 'overview', label: 'Features', icon: 'overview' },
   { id: 'residences', label: 'Residences', icon: 'plan' },
   { id: 'amenities', label: 'Amenities', icon: 'pool' },
+  // the Gallery, the client's renders by set (Dec 2026), beside Amenities
+  { id: 'gallery', label: 'Gallery', icon: 'gallery' },
   { id: 'views', label: 'Views', icon: 'turn' },
   { id: 'location', label: 'Location', icon: 'pin' },
 ]
@@ -140,7 +142,8 @@ export const OVERVIEW = {
       'Rooted in woodland: undulating earth mounds, layered tree canopies, immersive green corridors and organic materiality, a curated wilderness of depth, privacy and discovery.',
       'At ground level, the Deep Forest Base: dense plantations, shaded walkways and secluded retreats. Above it, the Elevated Canopy: recreation, wellness pockets and gathering spaces, the heart of community life.',
     ],
-    image: img('r-pavilion'),
+    // the meditation deck by the woodland pond (the client's update, 28 Dec 2026, in place of r-pavilion)
+    image: img('r-pavilion-v2'),
   },
   building: {
     views: [
@@ -149,9 +152,10 @@ export const OVERVIEW = {
       { id: 'evening', label: 'Evening', image: img('tower-evening') },
     ],
   },
-  // the arrival lobby's render, on its own (the client, Dec 2026: no title; a new render to come)
+  // the arrival lobby's render, on its own (the client, Dec 2026: no title): Cam 19 with people in it,
+  // the updated renders of 28 Dec 2026 (new names, -v2, so no device shows the old one from its cache)
   lobby: {
-    image: img('lobby'),
+    image: img('gallery/lobby-reception-v2'),
   },
 }
 
@@ -198,6 +202,9 @@ export const VIEW_LOOK = { pitch: 0.2 - VIEW_LIFT, fov: 1.35 }
 // they show the buildings and the skyline round the home more than the ground below it (the client,
 // Dec 2026)
 export const COMPARE_LOOK = { pitch: 0.05 - VIEW_LIFT, fov: 1.2 }
+// The lower of the two views compared, one above the other, lifted less (0.1, not VIEW_LIFT’s 0.2): seen
+// below the other, the same tilt reads as too much sky (the client, Dec 2026)
+export const COMPARE_LIFT_LOWER = 0.1
 
 // A home's rooms: [name, size], with sizes as its drawing prints them and the largest of a kind first.
 const ROOMS_3BHK = [
@@ -329,15 +336,78 @@ export function roomsLine(unit) {
 }
 
 /*
- * Amenities runs as the Rivali Park app's does: one whole render first, with a point on each level
- * (the towers' podium, the forest garden at their foot); a level opens its plan with a point on each
- * place there is a render of; a point opens the renders, one to the screen. `at` is [left, top] in %
- * of the picture.
+ * The Gallery (/gallery), beside the Amenities page: a tab for each folder
+ * of the renders the client sent on 26 Dec 2026, each a slideshow, one render to the screen, and the
+ * Site Plan, the two levels' plans with a point on each place there is a render of.
+ * Some show entire, over a soft copy of themselves (`blur`), where filling the screen would lose too
+ * much of them: `fit: 'tall'`, an upright render (the towers, the spa), on a screen wider than tall;
+ * `fit: 'whole'`, the homes' cut-aways, on every screen. Pictures in public/assets/img/gallery, WebP, 2560px on their long side.
  */
+const shot = (name, label, more) => ({ id: name, image: img(`gallery/${name}`), label, ...more })
+const fitted = (fit) => (name, label) => shot(name, label, { fit, blur: img(`gallery/${name}-blur`) })
+const whole = fitted('whole')
+const tall = fitted('tall')
+export const GALLERY = [
+  { id: 'exterior', label: 'Exterior', photos: [tall('exterior-day', 'Day View'), tall('exterior-evening', 'Evening View'), tall('exterior-golden-hour', 'Golden Hour')] },
+  { id: 'lobby', label: 'Lobby', photos: [shot('lobby-reception-v2', 'Reception'), shot('lobby-lounge-v2', 'Lobby Lounge'), shot('lobby-garden-v2', 'Garden Lounge')] },
+  {
+    id: 'indoor',
+    label: 'Indoor Amenities',
+    short: 'Indoor',
+    photos: [
+      shot('indoor-gym-1', 'Gymnasium'),
+      shot('indoor-gym-2', 'Gymnasium'),
+      tall('indoor-spa-1', 'Spa'),
+      tall('indoor-spa-2', 'Spa'),
+      shot('indoor-theatre', 'Mini Theatre'),
+      shot('indoor-golf', 'Golf Simulator'),
+      shot('indoor-games-1', 'Indoor Games'),
+      shot('indoor-games-2', 'Indoor Games'),
+      shot('indoor-cafeteria', 'Cafeteria'),
+      shot('indoor-forest', 'Forest Lounge'),
+      shot('indoor-creche', 'Crèche'),
+      shot('indoor-guest-room', 'Guest Room'),
+    ],
+  },
+  {
+    id: 'outdoor',
+    label: 'Outdoor Amenities',
+    short: 'Outdoor',
+    photos: [
+      shot('outdoor-gate', 'Grand Entrance'),
+      shot('outdoor-pool-deck', 'Pool Deck'),
+      shot('outdoor-kids', 'Children’s Play Area'),
+      shot('outdoor-playcourt', 'Multipurpose Court'),
+      shot('outdoor-podium', 'Podium Lawn'),
+      shot('outdoor-balcony', 'The Podium from a Home'),
+    ],
+  },
+  { id: 'homes', label: 'Homes', photos: [whole('home-2bhk', '2 BHK'), whole('home-3bhk', '3 BHK'), whole('home-4bhk', '4 BHK'), whole('home-5bhk', '5 BHK')] },
+]
+// where a render is in the gallery, for the Site Plan's points
+export const galleryShot = (id) => {
+  for (const tab of GALLERY) {
+    const n = tab.photos.findIndex((p) => p.id === id)
+    if (n >= 0) return { tab, n }
+  }
+  return null
+}
+
+// The Amenities page: its renders and the levels' plans, as it was before the Gallery came (Dec 2026)
 export const AMENITIES = {
   title: 'Amenities',
 }
 
+export const SITE_PLAN = {
+  title: 'Site Plan',
+}
+
+/*
+ * The levels of the Site Plan. `spots` are its points, each opening a render of that place in the
+ * gallery (`shot`, a GALLERY photo's id); `at` is [left, top] in % of the plan.
+ * `photos` are the Amenities page's renders, each with the place it stands for on its plans (the
+ * Amenities page shows these; the Gallery's Site Plan its `spots`).
+ */
 export const AMENITY_LEVELS = [
   {
     id: 'ground',
@@ -347,17 +417,20 @@ export const AMENITY_LEVELS = [
     body: 'An immersive woodland experience through dense plantations, shaded walkways, sensory gardens and secluded retreats, a natural buffer from the city.',
     plan: img('plan-ground'),
     aspect: 1650 / 1222,
+    spots: [],
     // the landscape renders; `at` is where each stands on the plan, [left, top] in % of the picture,
     // set on the end of its own leader line there
     photos: [
-      { image: img('r-pavilion'), label: 'Canopy treehouse pavilion', at: [84.1, 25.1] },
+      // (the meditation deck by the pond, its newer picture: 28 Dec 2026)
+      { image: img('r-pavilion-v2'), label: 'Canopy treehouse pavilion', at: [84.1, 25.1] },
       { image: img('r-art-lawn'), label: 'Understory art trail', at: [76.6, 31.1] },
       { image: img('r-valley-deck'), label: 'Valley walkway', at: [30.4, 70.3] },
       { image: img('r-atrium'), label: 'Biophilic atrium', at: [42.9, 45] },
       // a render with no place marked on the plan comes in the run of pictures only
       { image: img('r-amphitheatre'), label: 'Forest amphitheatre' },
       // the renders sent on 17 Nov 2026 (without watermarks)
-      { image: img('r-gate'), label: 'Grand Entrance' },
+      // (the high-res gate from the client's renders of 26 Dec 2026, in place of r-gate)
+      { image: img('gallery/outdoor-gate'), label: 'Grand Entrance' },
     ],
     list: [
       'Jogging & walking tracks',
@@ -381,16 +454,23 @@ export const AMENITY_LEVELS = [
     body: 'A lighter, more open interpretation of the forest: recreational spaces, canopy-lined pathways, wellness pockets and social gathering areas.',
     plan: img('plan-edeck'),
     aspect: 1618 / 1173,
+    spots: [
+      { shot: 'indoor-gym-1', label: 'Gymnasium', at: [29.1, 24.8] },
+      { shot: 'outdoor-pool-deck', label: 'Pool deck', at: [48.1, 23.7] },
+      { shot: 'indoor-games-1', label: 'Open game area', at: [63, 48.9] },
+    ],
     photos: [
-      { image: img('r-gym'), label: 'Gymnasium', at: [29.1, 24.8] },
+      // the new renders of 26 Dec 2026 (the Gallery's) in place of the older ones of the same places:
+      // the gym in its new design, the children's area, the court and the podium from a home
+      { image: img('gallery/indoor-gym-1'), label: 'Gymnasium', at: [29.1, 24.8] },
       { image: img('r-games'), label: 'Open game area', at: [63, 48.9] },
       { image: img('r-lounge'), label: 'Open lounge area', at: [74.9, 44] },
       { image: img('r-steam'), label: 'Steam' },
       // the pool on the plan opens the new pool render (15 Dec 2026), which took the infinity pool's place
       { image: img('r-pool-deck'), label: 'Pool deck', at: [48.1, 23.7] },
-      { image: img('r-kids'), label: 'Children’s play area' },
-      { image: img('r-multipurpose-court'), label: 'Multipurpose court' },
-      { image: img('r-podium-view'), label: 'The podium from a home' },
+      { image: img('gallery/outdoor-kids'), label: 'Children’s play area' },
+      { image: img('gallery/outdoor-playcourt'), label: 'Multipurpose court' },
+      { image: img('gallery/outdoor-balcony'), label: 'The podium from a home' },
     ],
     list: [
       'Gymnasium',
@@ -416,8 +496,8 @@ export const AMENITY_LEVELS = [
       { image: img('r-steam'), label: 'Steam' },
       { image: img('r-games'), label: 'Games room' },
       { image: img('r-pool-deck'), label: 'Swimming pool & kids’ pool' },
-      { image: img('r-kids'), label: 'Children’s play area' },
-      { image: img('r-multipurpose-court'), label: 'Multipurpose court' },
+      { image: img('gallery/outdoor-kids'), label: 'Children’s play area' },
+      { image: img('gallery/outdoor-playcourt'), label: 'Multipurpose court' },
     ],
     groups: [
       { title: 'Sports & Leisure', items: ['Multipurpose court', 'Cycling track', 'Pool tables', 'Table tennis', 'Badminton court', 'Skating track', 'Board games', 'Golf simulator'] },
@@ -430,15 +510,21 @@ export const AMENITY_LEVELS = [
   },
 ]
 
+
 // The Amenities slideshow: every render once, each with its level, the ones sent on 17 Nov 2026
-// first (the gate, the pool deck, the children's play area, the court, the podium from a home)
-const NEWEST = ['r-gate', 'r-pool-deck', 'r-kids', 'r-multipurpose-court', 'r-podium-view'].map(img)
+// first (the gate, the pool deck, the children's play area, the court, the podium from a home: the
+// newer pictures of them now), then the rest, then the Gallery's indoor and outdoor amenity renders
+// that show a place the page had no render of (ADDED, 26 Dec 2026), on the podium level
+const NEWEST = ['gallery/outdoor-gate', 'r-pool-deck', 'gallery/outdoor-kids', 'gallery/outdoor-playcourt', 'gallery/outdoor-balcony'].map(img)
+const ADDED = ['indoor-gym-2', 'indoor-spa-1', 'indoor-spa-2', 'indoor-theatre', 'indoor-golf', 'indoor-games-1', 'indoor-games-2', 'indoor-cafeteria', 'indoor-forest', 'indoor-creche', 'indoor-guest-room', 'outdoor-pool-deck', 'outdoor-podium']
 export const AMENITY_RENDERS = (() => {
   const seen = new Set()
   const all = AMENITY_LEVELS.filter((l) => l.plan)
     .flatMap((l) => l.photos.map((p) => ({ image: p.image, label: p.label, level: l.id, where: l.label, heading: l.heading })))
     .filter((p) => !seen.has(p.image) && seen.add(p.image))
-  return [...NEWEST.map((image) => all.find((p) => p.image === image)), ...all.filter((p) => !NEWEST.includes(p.image))]
+  const podium = AMENITY_LEVELS.find((l) => l.id === 'edeck')
+  const added = ADDED.map(galleryShot).map(({ tab, n }) => tab.photos[n]).map((p) => ({ image: p.image, label: p.label, level: podium.id, where: podium.label, heading: podium.heading }))
+  return [...NEWEST.map((image) => all.find((p) => p.image === image)), ...all.filter((p) => !NEWEST.includes(p.image)), ...added]
 })()
 
 /*
@@ -449,6 +535,9 @@ export const AMENITY_RENDERS = (() => {
  * After moving SITE or any place, re-run `npm run routes` to redraw the roads between them.
  */
 const gmaps = (latLng) => latLng.split(',').map(Number).reverse()
+// A place's photo, for its card: public/assets/img/places/<name>.webp (at most 1200px wide). The team's
+// own picks (28 Dec 2026) have no credit; one from Wikimedia Commons carries the credit its licence asks for.
+const photo = (name, credit) => ({ src: img(`places/${name}`), credit })
 
 // SITE is the project's own Google Maps pin (Urban Reserve, Poonam Gardens, Chandan Shanti, Mira Road
 // East), sent by the team on 16 Nov 2026.
@@ -467,49 +556,53 @@ export const LOCATION = {
       mins: 5,
       places: [
         // LR Tiwari Educational Campus
-        { name: 'Rahul International School', type: 'school', at: gmaps('19.2989303, 72.8778045') },
+        { name: 'Rahul International School', type: 'school', at: gmaps('19.2989303, 72.8778045'), photo: photo('rahul-international-school') },
         // Line 9's Sai Baba Nagar station, on Mira Bhayandar Road by the reserve (the team's pin, 21 Dec 2026)
-        { name: 'Sai Baba Metro', type: 'road', icon: 'metro', at: gmaps('19.28466420001099, 72.87074632068556') },
+        {
+          // (the station is still being built: the client, Dec 2026)
+          name: 'Sai Baba Metro (Upcoming)',
+          type: 'road',
+          icon: 'metro',
+          at: gmaps('19.28466420001099, 72.87074632068556'),
+          // (none of Line 9's stations on Commons yet: Dahisar East's platform, where the line begins, stands in)
+          photo: photo('metro', 'Photo: Rupturestriker · CC BY-SA 4.0'),
+        },
         // where the reserve meets it, at Penkar Pada
-        { name: 'Mira Bhayandar Road', type: 'road', at: gmaps('19.28414, 72.87149') },
+        { name: 'Mira Bhayandar Road', type: 'road', at: gmaps('19.28414, 72.87149'), photo: photo('mira-bhayandar-road') },
       ],
     },
     {
       mins: 10,
       places: [
         // the brochure's "Lifunga Hospital": no such hospital; Thunga Hospital, Mira Bhayander Link Road, is the likely one
-        { name: 'Thunga Hospital', type: 'hospital', at: gmaps('19.2923134, 72.8623979') },
+        { name: 'Thunga Hospital', type: 'hospital', at: gmaps('19.2923134, 72.8623979'), photo: photo('thunga-hospital') },
         // Srishti Complex, Bhaktivedanta Swami Marg
-        { name: 'Bhaktivedanta Hospital', type: 'hospital', at: gmaps('19.27001, 72.87053') },
+        { name: 'Bhaktivedanta Hospital', type: 'hospital', at: gmaps('19.27001, 72.87053'), photo: photo('bhaktivedanta-hospital') },
         // behind GCC Hotel & Club
-        { name: 'GCC International School', type: 'school', at: gmaps('19.2835854, 72.8786167') },
+        { name: 'GCC International School', type: 'school', at: gmaps('19.2835854, 72.8786167'), photo: photo('gcc-international-school') },
         // Thakur Shopping Mall & Multiplex, on the highway by Dahisar Check Naka
-        { name: 'Thakur Mall', type: 'mall', at: gmaps('19.26325, 72.87438') },
+        { name: 'Thakur Mall', type: 'mall', at: gmaps('19.26325, 72.87438'), photo: photo('thakur-mall') },
         // Kanakia Road, opposite Rahul International School
-        { name: 'Seven Eleven Club', type: 'club', at: gmaps('19.29990, 72.87757') },
+        { name: 'Seven Eleven Club', type: 'club', at: gmaps('19.29990, 72.87757'), photo: photo('seven-eleven-club') },
         // the Western line's station, its east side
-        { name: 'Mira Road Station', type: 'road', icon: 'rail', at: gmaps('19.28170, 72.85607') },
+        { name: 'Mira Road Station', type: 'road', icon: 'rail', at: gmaps('19.28170, 72.85607'), photo: photo('mira-road-station') },
       ],
     },
     {
       mins: 15,
       places: [
         // Kashimira Junction
-        { name: 'Western Express Highway', type: 'road', at: gmaps('19.27266, 72.88303') },
+        { name: 'Western Express Highway', type: 'road', at: gmaps('19.27266, 72.88303'), photo: photo('western-express-highway') },
         // the brochure's "Manus Mall"
-        { name: 'Maxus Mall', type: 'mall', at: gmaps('19.2960705, 72.8487058') },
+        { name: 'Maxus Mall', type: 'mall', at: gmaps('19.2960705, 72.8487058'), photo: photo('maxus-mall') },
         // the brochure's "RBK / Kandivka": RBK School, now Kanakia International School, Beverly Park
-        { name: 'RBK / Kanakia Intl. School', type: 'school', at: gmaps('19.2908651, 72.8717633') },
-        { name: 'GCC Club', type: 'club', at: gmaps('19.28325, 72.8785271') },
-        { name: 'Wockhardt Hospital', type: 'hospital', at: gmaps('19.2842599, 72.8621903') },
+        { name: 'RBK / Kanakia Intl. School', type: 'school', at: gmaps('19.2908651, 72.8717633'), photo: photo('kanakia-international-school') },
+        { name: 'GCC Club', type: 'club', at: gmaps('19.28325, 72.8785271'), photo: photo('gcc-club') },
+        { name: 'Wockhardt Hospital', type: 'hospital', at: gmaps('19.2842599, 72.8621903'), photo: photo('wockhardt-hospital') },
       ],
     },
     // down the Western Express Highway, in Borivali East
-    { mins: 25, places: [{ name: 'Oberoi Sky City Mall', type: 'mall', at: gmaps('19.22386, 72.86359') }] },
-    // Mumbai's airport, Terminal 2 (the client, Dec 2026), down the Western Express Highway: 21 km off,
-    // past the 25 km square, on the map's outer ring. The minutes are an estimate of the usual drive,
-    // for the client to confirm.
-    { mins: 45, places: [{ name: 'Mumbai Airport (T2)', type: 'airport', at: gmaps('19.0989, 72.8742') }] },
+    { mins: 25, places: [{ name: 'Oberoi Sky City Mall', type: 'mall', at: gmaps('19.22386, 72.86359'), photo: photo('oberoi-sky-city') }] },
   ],
   // The roads the map lights, each in a colour of its own with a pulse running along it, as Rivali's
   // map does its roads: drawn along the roads themselves (the routes script follows each through `via`,
@@ -551,6 +644,14 @@ const OC = {
   nest: ['OC received 26th April 2024', '15 months before the RERA date'],
   grandeur: ['OC received 1st April 2026', '18 months before the RERA date'],
 }
+// Their earlier towers, a short walk from Urban Reserve, as the Location map's Portfolio tab shows them
+// (the client, Dec 2026): pinned where they stand (the team's pins), each card with its photograph as
+// built (What we delivered, at the card's size: places/portfolio-*) and its occupation certificate
+export const PORTFOLIO = [
+  { name: 'Urban Nest', at: gmaps('19.28943514381574, 72.87647948991031'), photo: { src: img('places/portfolio-urban-nest') }, note: OC.nest },
+  { name: 'Urban Grandeur', at: gmaps('19.288335347721294, 72.87589225010232'), photo: { src: img('places/portfolio-urban-grandeur') }, note: OC.grandeur },
+]
+
 export const SPEC_PAGES = [
   {
     id: 'promised',

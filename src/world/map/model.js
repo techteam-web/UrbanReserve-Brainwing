@@ -5,9 +5,9 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 import { SUN } from '../light'
 
 /*
- * The Location map: one 3D model of the 25 km square round the reserve, and round it a lighter ring
- * out to the airport (ground and water only, for the views high enough to take it in) (public/map/, made by
- * scripts/map: npm run map), as Rivali's and Rustomjee's maps are. Its lighting is baked, in Blender:
+ * The Location map: one 3D model of the 25 km square round the reserve (public/map/, made by
+ * scripts/map: npm run map), as Rivali's and Rustomjee's maps are, its last few km fading into the
+ * haze all round (FADE), so its edge is never seen from any view. Its lighting is baked, in Blender:
  * the ground's three textures (near, mid and far squares) carry the sun, the sky, and every
  * building's, tree's and hill's shadow; the near buildings carry theirs in a lightmap, the far ones
  * in their colours. So everything is drawn unlit. Its water moves (a shader of its own, shallows to
@@ -16,8 +16,21 @@ import { SUN } from '../light'
  * In the scene's frame (metres, x east, y north, z up, from the reserve). `setNight(k)` blends day to
  * moonlight, `update(view, time)` each frame.
  */
-// the 25 km square's half side, and the outer ring's, out to the airport (see scripts/map/outer.mjs)
-export const MAP = { half: 12500, outer: 32000 }
+// the 25 km square's half side
+export const MAP = { half: 12500 }
+// Where the map fades into the haze, in metres from the reserve: whole out to `from`, gone by `to`, all
+// round, well inside the square (whose sides lie 12.5 km off and corners 17.7), so neither its edge nor
+// its corners are ever seen, from any view or as the camera turns (the client, Dec 2026). The line it
+// fades along wanders, by up to `wander` either way, so from high up the land doesn't end in a ring but
+// thins into the haze as the air would have it. Every place shown lies inside it (the furthest, Oberoi
+// Sky City Mall, 7.1 km off).
+export const FADE = { from: 8400, to: 11200, wander: 1250 }
+// the same fade, as GLSL: how far into the haze a point `xy` (the scene's frame) lies, 0 to 1
+export const FADE_GLSL = `float hazeAt(vec2 xy){
+  float a = atan(xy.y, xy.x);
+  float r = length(xy) + ${(FADE.wander * 0.48).toFixed(1)} * sin(a * 3.0 + 1.3) + ${(FADE.wander * 0.32).toFixed(1)} * sin(a * 7.0 + 0.4) + ${(FADE.wander * 0.2).toFixed(1)} * sin(a * 13.0 + 2.1);
+  return smoothstep(${FADE.from.toFixed(1)}, ${FADE.to.toFixed(1)}, r);
+}`
 
 const DIR = '/map/'
 // the moonlight the map takes at night (as the old map's tint: darker, leaning to blue)
@@ -32,42 +45,14 @@ const SKY = {
   night: { zenith: new THREE.Color('#060d14'), horizon: new THREE.Color('#0b1a21') },
 }
 
-// the ground fades into the haze over its last few km, so its square edge is never seen (only the outer
-// ring reaches it: the inner square's own edge lies on the ring's ground)
-function edgeFade(material, from = MAP.outer - 5000, to = MAP.outer - 400) {
+// the ground (and what lies on it) fades into the haze over the map's last few km (FADE)
+function edgeFade(material) {
   material.onBeforeCompile = (sh) => {
     // (in the scene's frame: the model's own positions may be quantised, with the scale in its nodes)
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vEdge;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvec4 edgeAt = modelMatrix * vec4(transformed, 1.0);\nvEdge = max(abs(edgeAt.x), abs(edgeAt.y));')
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vEdgeAt;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvEdgeAt = (modelMatrix * vec4(transformed, 1.0)).xy;')
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying float vEdge;')
-      .replace('#include <fog_fragment>', `#include <fog_fragment>\n#ifdef USE_FOG\ngl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, smoothstep(${from.toFixed(1)}, ${to.toFixed(1)}, vEdge));\n#endif`)
-  }
-  return material
-}
-
-// The inner square's far ground fades into the ring's texture over its last 2 km, so no edge shows
-// between the two maps. The ring's render reaches further in with its own trees and buildings
-// (scripts/map/outer.mjs, OUTER.band: 2.6 km), over this same ground. The band's inner line wanders
-// (by up to 400 m), so the fade never runs in a straight line. Both textures are framed on the centre,
-// so the ring's place is the far one's, scaled. The ring's colour takes the material's own (`diffuse`:
-// the night's moonlight, setNight) as the far texture's has by then, or the band stays in daylight.
-const BAND = 2000
-function intoRing(material, ring) {
-  material.onBeforeCompile = (sh) => {
-    sh.uniforms.uRing = { value: ring }
-    sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec2 vRingAt;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvRingAt = (modelMatrix * vec4(transformed, 1.0)).xy;')
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uRing;\nvarying vec2 vRingAt;').replace(
-      '#include <map_fragment>',
-      `#include <map_fragment>
-      {
-        float edge = max(abs(vRingAt.x), abs(vRingAt.y));
-        float wander = 200.0 * (sin(vRingAt.x * 0.0013 + vRingAt.y * 0.0009) + sin(vRingAt.y * 0.0021 - vRingAt.x * 0.0004 + 1.7));
-        float w = smoothstep(${(MAP.half - BAND).toFixed(1)}, ${(MAP.half - 60).toFixed(1)}, edge + wander * (1.0 - smoothstep(${(MAP.half - 700).toFixed(1)}, ${(MAP.half - 60).toFixed(1)}, edge)));
-        if (w > 0.0) diffuseColor.rgb = mix(diffuseColor.rgb, diffuse * texture2D(uRing, 0.5 + (vMapUv - 0.5) * ${(MAP.half / MAP.outer).toFixed(6)}).rgb, w);
-      }`,
-    )
+      .replace('#include <common>', `#include <common>\nvarying vec2 vEdgeAt;\n${FADE_GLSL}`)
+      .replace('#include <fog_fragment>', '#include <fog_fragment>\n#ifdef USE_FOG\ngl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, hazeAt(vEdgeAt));\n#endif')
   }
   return material
 }
@@ -144,7 +129,7 @@ const WATER_VERT = `
     vec4 wp = modelMatrix * vec4(position, 1.0);
     vW = wp.xyz;
     // drawn a little towards the eye, more the further off: the ground is carved 0.7 m under the water,
-    // but thinned for the far pieces (within 1.5 m; the ring's within 3.5), it rose through it there
+    // but thinned for the far pieces (within 1.5 m), it rose through it there
     // (a shift of under a pixel at any distance)
     vec3 toEye = cameraPosition - wp.xyz;
     float far = length(toEye);
@@ -157,30 +142,39 @@ const WATER_VERT = `
 // deep teal by the distance to the shore, a slow swell, the sky in it and the sun's glint, a soft line of
 // foam; ripples smaller than a few pixels left out, so far water doesn't sparkle.
 const WATER_FRAG = `
-  uniform float uTime, uHalf, uOuter, uNight; uniform vec3 uSun, uTint; uniform sampler2D uDf, uDfOuter;
+  uniform float uTime, uHalf, uNight; uniform vec3 uSun, uTint; uniform sampler2D uDf;
   varying vec3 vW;
   #include <fog_pars_fragment>
   float foot;
+  ${FADE_GLSL}
   float hash(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
   float noise(vec2 p){ vec2 i = floor(p), f = fract(p); vec2 u = f * f * (3.0 - 2.0 * f);
     return mix(mix(hash(i), hash(i + vec2(1,0)), u.x), mix(hash(i + vec2(0,1)), hash(i + vec2(1,1)), u.x), u.y); }
-  float fbm(vec2 p){ float s = 0.0, a = 0.5; for (int i = 0; i < 4; i++){ s += a * noise(p); p = p * 2.03 + vec2(3.1, 1.7); a *= 0.5; } return s; }
+  // (LITE, for TVs and other weak GPUs: two octaves and the broad swell alone, a sixth of the noise a
+  // pixel; the water covers much of the screen, and from the map's heights its finer ripples are a
+  // pixel or less)
+  #ifdef LITE
+  #define OCTAVES 2
+  #else
+  #define OCTAVES 4
+  #endif
+  float fbm(vec2 p){ float s = 0.0, a = 0.5; for (int i = 0; i < OCTAVES; i++){ s += a * noise(p); p = p * 2.03 + vec2(3.1, 1.7); a *= 0.5; } return s; }
   float swell(vec2 p){
     vec2 w = vec2(uTime * 0.016, uTime * 0.010);
+    #ifdef LITE
+    return fbm(p * 0.016 + w) * 0.6 * (1.0 - smoothstep(12.0, 30.0, foot));
+    #else
     return fbm(p * 0.016 + w) * 0.6 * (1.0 - smoothstep(12.0, 30.0, foot))
          + fbm(p * 0.041 - w * 1.6 + 3.7) * 0.3 * (1.0 - smoothstep(4.0, 11.0, foot))
          + fbm(p * 0.10 + vec2(w.y, -w.x) * 2.6 + 9.1) * 0.1 * (1.0 - smoothstep(1.5, 4.5, foot));
+    #endif
   }
   void main(){
     vec2 p = vW.xy;
     vec2 fw = fwidth(p);
     foot = max(fw.x, fw.y);
-    // the distance to the shore: the inner square's own, finer, within it, fading over its last 1.2 km
-    // into the outer ring's (which covers the square too), so the water's tone runs on over the edge
-    float edge = max(abs(p.x), abs(p.y));
-    float toRing = smoothstep(uHalf - 1200.0, uHalf - 30.0, edge);
-    float dOut = texture2D(uDfOuter, vec2(0.5 + p.x / (2.0 * uOuter), 0.5 - p.y / (2.0 * uOuter))).r * 800.0;
-    float d = toRing < 1.0 ? mix(texture2D(uDf, vec2(0.5 + p.x / (2.0 * uHalf), 0.5 - p.y / (2.0 * uHalf))).r * 800.0, dOut, toRing) : dOut;
+    // the distance to the shore
+    float d = texture2D(uDf, vec2(0.5 + p.x / (2.0 * uHalf), 0.5 - p.y / (2.0 * uHalf))).r * 800.0;
     float e = 2.0, h = swell(p);
     vec2 g = vec2(swell(p + vec2(e, 0.0)) - h, swell(p + vec2(0.0, e)) - h) / e;
     float calm = mix(0.5, 1.0, smoothstep(5.0, 150.0, d));
@@ -206,7 +200,7 @@ const WATER_FRAG = `
     // (the haze after, as three's own materials take it: its colour comes as the screen's, not linear;
     // taken before, it was brightened twice, and the far sea stood out of the haze as a pale line)
     #include <fog_fragment>
-    gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, smoothstep(uOuter - 5000.0, uOuter - 400.0, edge));
+    gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, hazeAt(p));
   }`
 
 const SKY_VERT = `
@@ -248,6 +242,55 @@ export async function loadMapSurely(gl, { tries = 4, gone = () => false, ...opti
  * `tree` is the map's own round tree, for the reserve's plot (see the reserve's plantForest). Every
  * tree about the reserve is the map's own, round and light (the client, Dec 2026: no leafy models).
  */
+// the share of the map's trees kept, the nearest to the reserve (see thinTrees): half, and a fifth (about
+// the kilometre round the reserve) with the TV's set (TVs, phones and tablets), whose graphics the trees
+// weigh on most (measured, Dec 2026: 3.4 times the frame rate of all of them on a weak GPU)
+const TREE_SHARE = { high: 0.5, tv: 0.2 }
+
+function thinTrees(group, share) {
+  const meshes = []
+  group.traverse((o) => o.isInstancedMesh && o.name.startsWith('Trees_') && o.count && meshes.push(o))
+  if (!meshes.length) return
+  const m4 = new THREE.Matrix4()
+  const at = new THREE.Vector3()
+  // (each tree's distance from the reserve, across the ground: the scene is z up, the reserve at 0)
+  const far = new Map(
+    meshes.map((o) => {
+      const d = new Float32Array(o.count)
+      for (let i = 0; i < o.count; i++) {
+        o.getMatrixAt(i, m4)
+        at.setFromMatrixPosition(m4).applyMatrix4(o.matrixWorld)
+        d[i] = Math.hypot(at.x, at.y)
+      }
+      return [o, d]
+    }),
+  )
+  const crowns = meshes.filter((o) => o.name.startsWith('Trees_Crowns')).flatMap((o) => Array.from(far.get(o)))
+  if (!crowns.length) return
+  crowns.sort((a, b) => a - b)
+  const reach = crowns[Math.min(crowns.length - 1, Math.floor(crowns.length * share))]
+  const pack = (a, keep) => {
+    const n = a.itemSize
+    const out = new a.array.constructor(keep.length * n)
+    keep.forEach((src, k) => out.set(a.array.subarray(src * n, src * n + n), k * n))
+    return new THREE.InstancedBufferAttribute(out, n, a.normalized)
+  }
+  for (const o of meshes) {
+    const d = far.get(o)
+    const keep = []
+    for (let i = 0; i < o.count; i++) if (d[i] <= reach) keep.push(i)
+    if (keep.length === o.count) continue
+    o.instanceMatrix = pack(o.instanceMatrix, keep)
+    if (o.instanceColor) o.instanceColor = pack(o.instanceColor, keep)
+    // (any other value a tree carries, kept with it)
+    for (const [name, a] of Object.entries(o.geometry.attributes)) if (a.isInstancedBufferAttribute) o.geometry.setAttribute(name, pack(a, keep))
+    o.count = keep.length
+    o.visible = keep.length > 0
+    o.computeBoundingBox()
+    o.computeBoundingSphere()
+  }
+}
+
 export async function loadMap(gl, { onProgress, quality = 'high', attempt = 0 } = {}) {
   const ktx = new KTX2Loader().setTranscoderPath('/basis/')
   ktx.detectSupport({ extensions: { has: (n) => Boolean(gl.getExtension(n)), get: (n) => gl.getExtension(n) } })
@@ -266,12 +309,12 @@ export async function loadMap(gl, { onProgress, quality = 'high', attempt = 0 } 
   const depth = (name) => new THREE.TextureLoader().loadAsync(url(`${name}.png`))
   let parts
   try {
-    parts = await Promise.all([model, tex('ground-near'), tex('ground-mid'), tex('ground-far'), tex('ground-outer'), tex('buildings'), depth('water-df'), depth('water-df-outer')])
+    parts = await Promise.all([model, tex('ground-near'), tex('ground-mid'), tex('ground-far'), tex('buildings'), depth('water-df')])
   } finally {
     ktx.dispose()
   }
-  const [m, near, mid, far, outer, lightmap, df, dfOuter] = parts
-  for (const t of [df, dfOuter]) {
+  const [m, near, mid, far, lightmap, df] = parts
+  for (const t of [df]) {
     t.colorSpace = THREE.NoColorSpace
     // (its rows run from the north, as the shader reads them)
     t.flipY = false
@@ -283,32 +326,31 @@ export async function loadMap(gl, { onProgress, quality = 'high', attempt = 0 } 
   const materials = []
   const keep = (mat) => (materials.push(mat), mat)
   const water = new THREE.ShaderMaterial({
-    uniforms: { ...THREE.UniformsLib.fog, uTime: { value: 0 }, uHalf: { value: MAP.half }, uOuter: { value: MAP.outer }, uNight: { value: 0 }, uSun: { value: new THREE.Vector3(...SUN) }, uTint: { value: TINT }, uDf: { value: df }, uDfOuter: { value: dfOuter } },
+    uniforms: { ...THREE.UniformsLib.fog, uTime: { value: 0 }, uHalf: { value: MAP.half }, uNight: { value: 0 }, uSun: { value: new THREE.Vector3(...SUN) }, uTint: { value: TINT }, uDf: { value: df } },
     vertexShader: WATER_VERT,
     fragmentShader: WATER_FRAG,
+    defines: quality === 'tv' ? { LITE: '' } : {},
     fog: true,
   })
   const LOOK = {
     Terrain_Near: () => keep(unlit({ map: near })),
-    Terrain_Mid: () => keep(unlit({ map: mid })),
-    Terrain_Far: () => keep(intoRing(unlit({ map: far }), outer)),
+    // (the mid square's corners, and the far square, reach into the haze)
+    Terrain_Mid: () => keep(edgeFade(unlit({ map: mid }))),
+    Terrain_Far: () => keep(edgeFade(unlit({ map: far }))),
     // (the curtain under its edge: see scripts/map/build.mjs)
-    Terrain_Edge: () => keep(intoRing(unlit({ map: far, side: THREE.DoubleSide }), outer)),
-    // the outer ring: ground only, its buildings painted in (see scripts/map/outer.mjs)
-    Terrain_Outer: () => keep(edgeFade(unlit({ map: outer }))),
+    Terrain_Edge: () => keep(edgeFade(unlit({ map: far, side: THREE.DoubleSide }))),
     Buildings_Near: () => keep(nearBuildings(unlit({ map: lightmap }))),
-    Bridges: () => keep(unlit({ vertexColors: true })),
+    Bridges: () => keep(edgeFade(unlit({ vertexColors: true }))),
     Water: () => water,
-    Water_Outer: () => water,
     Trees: () => keep(leaves(unlit({ vertexColors: true }))),
   }
   const group = m.scene
   // (the model is y-up; the scene z-up)
   group.rotation.x = Math.PI / 2
-  // (the buildings and trees come in tiles, Buildings_Near_3_-2 and the like, for the culling: each
-  // kind's tiles share one material)
+  // (the buildings, the trees and the mid and far ground come in tiles, Buildings_Near_3_-2 and the
+  // like, for the culling: each kind's tiles share one material)
   const made = {}
-  const kindOf = (name) => (LOOK[name] ? name : ['Buildings_Near', 'Trees'].find((k) => name.startsWith(k)))
+  const kindOf = (name) => (LOOK[name] ? name : ['Buildings_Near', 'Trees', 'Terrain_Mid', 'Terrain_Far'].find((k) => name.startsWith(k)))
   group.traverse((o) => {
     if (!o.isMesh) return
     const kind = kindOf(o.name)
@@ -317,7 +359,26 @@ export async function loadMap(gl, { onProgress, quality = 'high', attempt = 0 } 
     o.updateMatrix()
   })
   // the ground under the water, the water a touch above it: water first in depth ties
-  for (const name of ['Water', 'Water_Outer']) group.getObjectByName(name)?.traverse((o) => o.isMesh && (o.renderOrder = 1))
+  group.getObjectByName('Water')?.traverse((o) => o.isMesh && (o.renderOrder = 1))
+
+  // what lies wholly out in the haze (FADE.to and beyond) is never seen: the far ground's outer tiles,
+  // the curtain under the square's edge. Left out, they cost neither a draw nor a triangle.
+  group.updateMatrixWorld(true)
+  const box = new THREE.Box3()
+  const out = []
+  group.traverse((o) => {
+    if (!o.isMesh || o.isInstancedMesh || o.name.startsWith('Water')) return
+    o.geometry.computeBoundingBox()
+    box.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld)
+    // (the box's nearest point to the reserve, across the ground)
+    const nx = Math.max(box.min.x, Math.min(0, box.max.x))
+    const ny = Math.max(box.min.y, Math.min(0, box.max.y))
+    if (Math.hypot(nx, ny) > FADE.to) out.push(o)
+  })
+  for (const o of out) {
+    o.removeFromParent()
+    o.geometry.dispose()
+  }
 
   // the map's own round tree, its crown and its trunk, for the reserve's plot to be planted with (z up,
   // a unit across), each with a run of the colours the map gives them
@@ -334,6 +395,13 @@ export async function loadMap(gl, { onProgress, quality = 'high', attempt = 0 } 
     if (!tree.crown && o.name.startsWith('Trees_Crowns_Round')) tree.crown = sample(o)
     if (!tree.trunk && o.name.startsWith('Trees_Trunks')) tree.trunk = sample(o)
   })
+
+  // Half the map's trees, the nearest to the reserve, and none beyond (the client, Dec 2026): the
+  // trees were some two thirds of everything drawn and 40% of the GPU's work each frame (measured, Dec
+  // 2026), most of it in the forest kilometres off, where the ground's own green carries it. The
+  // distance that keeps half the crowns is found; every crown, cone and trunk beyond it goes, the rest
+  // packed together so the GPU never touches those left out. (After the plot's tree is sampled above.)
+  thinTrees(group, TREE_SHARE[quality] ?? TREE_SHARE.high)
 
   const sky = new THREE.Mesh(
     new THREE.SphereGeometry(40000, 32, 16),

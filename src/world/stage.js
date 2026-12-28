@@ -92,22 +92,58 @@ export function createStage({ container, center, zoom, pitch = 0, bearing = 0, p
     view.distance = d
   }
 
+  // The drawing's resolution follows how the device keeps up (the client, Dec 2026: a TV ran the map
+  // haltingly): every couple of seconds the frame rate is taken, and below 40 a second the canvas
+  // draws fewer pixels (down to 55% of them each way, scaled up to fill the screen), above 56 it
+  // takes them back a step at a time. The first seconds don't count, nor a frame held up a second or
+  // more (a texture arriving, the tab hidden): a slow device's own frames, however slow, do.
+  const ADAPT = { low: 40, high: 56, min: 0.55, step: 0.1, window: 2000, settle: 4000 }
+  let scale = 1
+  const pace = { start: 0, frames: 0, last: 0, born: performance.now(), good: 0 }
+  function adapt(now) {
+    const dt = now - pace.last
+    pace.last = now
+    if (now - pace.born < ADAPT.settle || dt > 1000 || document.hidden) {
+      pace.start = now
+      pace.frames = 0
+      return
+    }
+    pace.frames++
+    if (now - pace.start < ADAPT.window) return
+    const fps = (pace.frames * 1000) / (now - pace.start)
+    pace.start = now
+    pace.frames = 0
+    let next = scale
+    if (fps < ADAPT.low) {
+      next = Math.max(ADAPT.min, scale - ADAPT.step)
+      pace.good = 0
+    } else if (fps > ADAPT.high && scale < 1 && ++pace.good >= 2) {
+      next = Math.min(1, scale + ADAPT.step / 2)
+      pace.good = 0
+    }
+    if (next !== scale) {
+      scale = next
+      size = [0, 0]
+    }
+  }
+
   function resize() {
     const W = Math.max(1, container.clientWidth)
     const H = Math.max(1, container.clientHeight)
     if (W === size[0] && H === size[1]) return
     size = [W, H]
-    canvas.width = Math.round(W * pixelRatio)
-    canvas.height = Math.round(H * pixelRatio)
+    canvas.width = Math.round(W * pixelRatio * scale)
+    canvas.height = Math.round(H * pixelRatio * scale)
     emit('resize')
   }
   const watcher = new ResizeObserver(resize)
   watcher.observe(container)
   resize()
 
-  function render() {
+  function render(now) {
     if (removed) return
     frame = requestAnimationFrame(render)
+    if (now) adapt(now)
     resize()
     place()
     for (const l of layers) l.render?.(gl, view)
@@ -138,6 +174,8 @@ export function createStage({ container, center, zoom, pitch = 0, bearing = 0, p
       offset.y = y
     },
     distanceFactor: DISTANCE,
+    // how much of the screen's resolution the canvas draws at now (see ADAPT)
+    getScale: () => scale,
     // the zoom and centre that fit a box ([[west, south], [east, north]]) on screen, turned to `bearing`,
     // inside `padding` (as MapLibre's, looking straight down)
     cameraForBounds(bounds, { bearing: br = cam.bearing, padding: pad = {} } = {}) {

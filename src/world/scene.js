@@ -6,12 +6,14 @@ import { EXRLoader } from 'three/examples/jsm/loaders/EXRLoader.js'
 // the glTF-only Draco decoder, as URLs Vite can serve in dev and fingerprint in the build
 import dracoJs from 'three/examples/jsm/libs/draco/gltf/draco_wasm_wrapper.js?url'
 import dracoWasm from 'three/examples/jsm/libs/draco/gltf/draco_decoder.wasm?url'
+// (its plain-JavaScript build, fetched only where WebAssembly is missing)
+import dracoPlain from 'three/examples/jsm/libs/draco/gltf/draco_decoder.js?url'
 import { reduced } from '../gsap/gsapConfig'
 import { SITE } from '../data/content'
 import { forest, PONDS, STRETCH } from './site'
 import { duskSky, glassSky, skyEnvironment } from './textures'
 import { createBridges } from './bridges'
-import { paintFacade, stretchTowers } from './facade'
+import { paintFacade, standOut, stretchTowers } from './facade'
 import { rotate, toLngLat, toLocal } from './geo'
 import { HDRI, SUN, SUN_AZ } from './light'
 import { createBoats, createWater, prepareBoat } from './water'
@@ -30,6 +32,8 @@ const loader = (() => {
   return () => {
     if (l) return l
     const draco = new DRACOLoader().setDecoderPath({ js: dracoJs, wasm: dracoWasm })
+    // (the loader takes its plain build only by a path of its own: set here, it uses it without WebAssembly)
+    draco.decoderPaths.dep_js = dracoPlain
     l = new GLTFLoader().setDRACOLoader(draco).setMeshoptDecoder(MeshoptDecoder)
     return l
   }
@@ -98,6 +102,8 @@ function loadModels(names, onEach) {
 // walls back that way let the panes and frames recessed behind them poke through every window's
 // edge, in ragged teeth. (The streaks all over the towers were their own shadow: see build().)
 const WALL_GLOW = 0.26
+// how far the trim stands off the walls (m): see standOut in facade.js
+const TRIM_OUT = 0.03
 // the building's flat, plain parts, the only ones that take its shadow (see build())
 const FLAT = ['roof', 'paving', 'green']
 const LOOKS = {
@@ -196,6 +202,8 @@ export function createReserve({ places, shadows = true, sea = true, ground: catc
   if (bridges.group) scene.add(bridges.group)
   const mixers = []
   const flocks = []
+  // every bird of every flock in one mesh (see drawFlocks)
+  let birds = null
 
   const site = new THREE.Group()
   site.rotation.z = -SITE.heading * RAD
@@ -258,6 +266,8 @@ export function createReserve({ places, shadows = true, sea = true, ground: catc
     const root = gltf.scene.clone()
     const gold = new THREE.MeshStandardMaterial({ color: '#d8b36c', metalness: 0.65, roughness: 0.35, emissive: '#6b4a14', emissiveIntensity: 0.35, side: THREE.DoubleSide })
     root.traverse((o) => o.isMesh && (o.material = gold))
+    // (the flock's own meshes only move: drawFlocks draws them all as one)
+    root.traverse((o) => o.isMesh && (o.visible = false))
     root.position.set(-30, 0, 55) // formation centre to the origin
     const holder = new THREE.Group()
     holder.rotation.x = Math.PI / 2 // glTF y-up to z-up; the flock flies along -y
@@ -272,6 +282,49 @@ export function createReserve({ places, shadows = true, sea = true, ground: catc
     mixer.setTime(phase * 4)
     mixers.push(mixer)
     flocks.push(pivot)
+  }
+
+  // The birds, 13 to a flock, each a body and two wings that flap (the model's own animation), were
+  // 78 meshes, so 78 draws a frame: over half the scene's (measured, Dec 2026), and a draw costs a
+  // TV's processor dearly. Their meshes still move as before, hidden; each frame their corners, a
+  // couple of thousand, are copied where they now are into one mesh, drawn once.
+  function drawFlocks() {
+    if (!flocks.length) return
+    if (!birds) {
+      const parts = []
+      for (const f of flocks) f.traverse((o) => o.isMesh && parts.push(o))
+      if (!parts.length) return
+      const geos = parts.map((o) => (o.geometry.index ? o.geometry.toNonIndexed() : o.geometry))
+      const count = geos.reduce((n, g) => n + g.attributes.position.count, 0)
+      const geometry = new THREE.BufferGeometry()
+      geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(count * 3), 3).setUsage(THREE.DynamicDrawUsage))
+      geometry.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(count * 3), 3).setUsage(THREE.DynamicDrawUsage))
+      const mesh = new THREE.Mesh(geometry, parts[0].material)
+      // (it moves everywhere round the towers: never culled)
+      mesh.frustumCulled = false
+      mesh.castShadow = parts[0].castShadow
+      scene.add(mesh)
+      birds = { mesh, parts, geos, v: new THREE.Vector3(), n: new THREE.Matrix3() }
+    }
+    const { mesh, parts, geos, v, n } = birds
+    const pos = mesh.geometry.attributes.position
+    const nor = mesh.geometry.attributes.normal
+    let k = 0
+    for (const f of flocks) f.updateMatrixWorld(true)
+    parts.forEach((o, i) => {
+      const src = geos[i].attributes
+      n.getNormalMatrix(o.matrixWorld)
+      for (let j = 0; j < src.position.count; j++, k++) {
+        v.fromBufferAttribute(src.position, j).applyMatrix4(o.matrixWorld)
+        pos.setXYZ(k, v.x, v.y, v.z)
+        if (src.normal) {
+          v.fromBufferAttribute(src.normal, j).applyMatrix3(n).normalize()
+          nor.setXYZ(k, v.x, v.y, v.z)
+        }
+      }
+    })
+    pos.needsUpdate = true
+    nor.needsUpdate = true
   }
 
   function updateFlocks(t) {
@@ -308,11 +361,18 @@ export function createReserve({ places, shadows = true, sea = true, ground: catc
       if (look === 'wall') o.geometry = paintFacade(o.geometry, o.matrixWorld)
       // (the towers taller on the map: see site.js. A copy, so the model kept for later visits is as it was)
       o.geometry = stretchTowers(o.geometry, o.matrixWorld, STRETCH)
+      // (the trim stood 3 cm off the walls it lies on: see standOut)
+      if (look === 'trim') o.geometry = standOut(o.geometry, o.matrixWorld, TRIM_OUT)
       o.material = new THREE.MeshStandardMaterial(LOOKS[look])
-      // the walls' glow is their own colour's, not a white wash over it
-      if (look === 'wall') o.material.onBeforeCompile = (sh) => (sh.fragmentShader = sh.fragmentShader.replace('vec3 totalEmissiveRadiance = emissive;', 'vec3 totalEmissiveRadiance = emissive * vColor.rgb;'))
-      if (LOOKS[look]?.metalness) metals.push(o.material)
-      ;(looked[look] ??= []).push(o.material)
+      // the walls in two groups (paintFacade): their body, and the panels and dark ends that lie on it,
+      // drawn a hair in front (a constant offset, as the trim's, half its size)
+      if (look === 'wall') o.material = [o.material, new THREE.MeshStandardMaterial({ ...LOOKS.wall, polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: -4 })]
+      for (const m of [o.material].flat()) {
+        // the walls' glow is their own colour's, not a white wash over it
+        if (look === 'wall') m.onBeforeCompile = (sh) => (sh.fragmentShader = sh.fragmentShader.replace('vec3 totalEmissiveRadiance = emissive;', 'vec3 totalEmissiveRadiance = emissive * vColor.rgb;'))
+        if (LOOKS[look]?.metalness) metals.push(m)
+        ;(looked[look] ??= []).push(m)
+      }
       // It casts its shadow, but only its flat parts take one. The sun's shadow map is spread over
       // the whole plot (some 15 cm a texel), coarser than the balconies, fins and frames are deep:
       // on the facade they shadowed it in streaks that crawled as the camera circled, which read as
@@ -464,6 +524,7 @@ export function createReserve({ places, shadows = true, sea = true, ground: catc
   function animate(dt, t) {
     for (const m of mixers) m.update(reduced() ? 0 : dt)
     updateFlocks(t)
+    drawFlocks()
     water.update(t)
     boats?.update(t)
 
@@ -547,6 +608,8 @@ export function createReserve({ places, shadows = true, sea = true, ground: catc
   return {
     layer,
     settle,
+    // the last frame's draws and triangles (the ?fps meter: see meter.js)
+    stats: () => (renderer ? { calls: renderer.info.render.calls, tris: renderer.info.render.triangles } : null),
     add(...objects) {
       if (!held) {
         held = new THREE.Group()

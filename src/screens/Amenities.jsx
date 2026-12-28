@@ -86,6 +86,11 @@ const Arrow = ({ flip = false }) => (
 const two = (n) => String(n).padStart(2, '0')
 const ROUND = 'grid size-11 place-items-center rounded-full border border-ivory/30 bg-forest-950/40 backdrop-blur-md transition-colors duration-300 hover:border-ivory/70 active:scale-95'
 
+// The slides whose pictures are fetched: the one on show and those either side (one back, two on),
+// and any already seen, which stay. Not every picture at once (the page used to fetch them all, some
+// 14 MB, on arriving, which a TV's link and memory paid for).
+const around = (seen, n, count) => new Set([...seen, ...[-1, 0, 1, 2].map((d) => (n + d + count) % count)])
+
 function Slides({ start, onPlans, onShow }) {
   const ref = useRef(null)
   const cur = useRef(start)
@@ -94,6 +99,7 @@ function Slides({ start, onPlans, onShow }) {
   // the name on show, which trades over halfway through a turn (the counter moves at once)
   const [shown, setShown] = useState(start)
   const photos = AMENITY_RENDERS
+  const [near, setNear] = useState(() => around([], start, photos.length))
   const nav = useRef({ next: () => {}, prev: () => {} })
 
   useGSAP(
@@ -108,6 +114,7 @@ function Slides({ start, onPlans, onShow }) {
         const to = slides[n]
         cur.current = n
         setIdx(n)
+        setNear((seen) => around(seen, n, photos.length))
         onShow(n)
         if (reduced()) {
           gsap.set(from, { autoAlpha: 0, zIndex: 0 })
@@ -191,7 +198,7 @@ function Slides({ start, onPlans, onShow }) {
       <div data-stage className="absolute inset-0">
         {photos.map((ph, i) => (
           <div key={ph.image} data-slide className="invisible absolute inset-0 overflow-hidden">
-            <img data-pic src={ph.image} alt={ph.label} fetchPriority={i === start ? 'high' : 'low'} decoding="async" className="absolute inset-0 size-full object-cover will-change-transform" />
+            <img data-pic src={near.has(i) ? ph.image : undefined} alt={ph.label} fetchPriority={i === start ? 'high' : 'low'} decoding="async" className="absolute inset-0 size-full object-cover will-change-transform" />
           </div>
         ))}
       </div>
@@ -315,7 +322,6 @@ function enter(el, tl, at = 0) {
 export default function Amenities() {
   const root = useRef(null)
   const step = useRef(null)
-  const first = useRef(true)
   const leaving = useRef(false)
   const { shown, go } = useNav()
   const { level, see } = read(shown.search)
@@ -325,16 +331,18 @@ export default function Amenities() {
     if (!level) lastSee.current = see
   }, [level, see])
   const key = level ? 'plans' : 'renders'
+  // the view whose entrance last played: the first is the page's own (useIntro); a later one plays
+  // its own as the view changes. (Kept by view, not as a once-only flag: React runs effects twice in
+  // development, and a flag spent on the first run let the second play the entrance over the page's.)
+  const played = useRef(key)
 
   useIntro(root, (tl) => enter(step.current, tl))
 
-  // a later view plays its own entrance (the first one's is the page's, above)
+  // a later view plays its own entrance (the first one's is the page's, above: see `played`)
   useGSAP(
     () => {
-      if (first.current) {
-        first.current = false
-        return
-      }
+      if (played.current === key) return
+      played.current = key
       leaving.current = false
       const tl = gsap.timeline()
       enter(step.current, tl)

@@ -10,7 +10,7 @@ const TABS = [{ id: 'landing', label: 'Home', icon: 'home' }, ...SECTIONS]
 const TONE = { location: { '--color-forest-950': '#18222d' } }
 const COLS = { gridTemplateColumns: `repeat(${TABS.length}, minmax(0, 1fr))` }
 // pages that open with the dock put away, their pictures full screen (only its button shows)
-const OUT_OF_THE_WAY = ['amenities']
+const OUT_OF_THE_WAY = ['amenities', 'gallery']
 
 // whether the visitor has put the dock away, remembered on the device
 const KEY = 'urban-reserve.dock'
@@ -41,7 +41,7 @@ function Chevron({ up = false }) {
  * tab for the new address at once while the page beneath is still changing. A page's tab returns to
  * the view it was left on (a tower, a floor, a comparison); pressing the tab of the page on show
  * takes it back to its start. It stays up: only the chevron at its end puts it away, below the
- * screen, leaving a round button in its place that brings it back. The one exception is Amenities,
+ * screen, leaving a round button in its place that brings it back. The exceptions are Amenities and the Gallery,
  * whose renders fill the screen: there it starts put away, and the round button brings it up for
  * that visit, leaving the visitor's own choice for the other pages as it was.
  */

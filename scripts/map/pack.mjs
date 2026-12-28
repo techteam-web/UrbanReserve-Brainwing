@@ -3,13 +3,15 @@
 // models-src/map/. The model is geometry only, as Rivali's is (the textures load beside it):
 //   Terrain_Near / _Mid / _Far   the ground, UVs over its ground-near / -mid / -far.ktx2
 //   Buildings_Near_<i>_<j>       UVs into buildings.ktx2, their lightmap: the buildings within 3 km,
-//                                in 1 km tiles (the app culls what is off screen tile by tile); every
+//                                in 1.5 km tiles (the app culls what is off screen tile by tile); every
 //                                building beyond is painted into the ground (bake.py)
 //   Bridges                      lit in their vertex colours
-//   Terrain_Outer                the outer ring's ground, out to the airport, UVs over ground-outer.ktx2
-//   Water, Water_Outer           drawn by the app's water shader
+//   Water                        drawn by the app's water shader
 //   Trees_Crowns_Round / _Cone, Trees_Trunks   the near trees, GPU-instanced (EXT_mesh_gpu_instancing),
-//                                in 1.5 km tiles likewise
+//                                in 3 km tiles likewise (the trunks only near the reserve)
+// The mid and far ground are in tiles too (Terrain_Mid_<i>_<j>, 6 km), for the same culling. No ring
+// round the square any more (the client, Dec 2026: the map lighter, no airport): the app fades the
+// square's last few km into the haze instead (src/world/map/model.js), so no edge is ever seen.
 // quantised and meshopt-compressed; and every texture again, smaller, for TVs and other weak GPUs
 // (*-tv.ktx2: none over 4096 px, about a quarter of the memory; the app picks them, src/world/quality.js).   npm run map (all three steps), or node scripts/map/pack.mjs
 import { execFileSync } from 'node:child_process'
@@ -51,8 +53,6 @@ for (const piece of ['near', 'mid', 'far']) await extendEdges(`${WORK}baked-grou
 await sharp(`${WORK}baked-buildings.png`).resize(4096, 4096, { kernel: 'lanczos3' }).png().toFile(`${WORK}baked-buildings-4k.png`)
 // (and the mid square's ground, 3 to 7 km off and only ever seen from afar, at 2.3 m a pixel)
 await sharp(`${WORK}baked-ground-mid-edged.png`).resize(6144, 6144, { kernel: 'lanczos3' }).png().toFile(`${WORK}baked-ground-mid-6k.png`)
-// (and the outer ring's, seen only from high up, at about 10 m a pixel)
-await sharp(`${WORK}baked-ground-outer.png`, { limitInputPixels: false }).resize(6144, 6144, { kernel: 'lanczos3' }).png().toFile(`${WORK}baked-ground-outer-6k.png`)
 const ktx2 = (from, to) => {
   execFileSync('basisu', ['-ktx2', '-etc1s', '-quality', '85', '-effort', '4', '-mipmap', '-quiet', '-output_file', `${OUT}${to}.ktx2`, `${WORK}${from}.png`], { stdio: 'inherit' })
   console.log(`${to}.ktx2: ${mb(`${OUT}${to}.ktx2`)}`)
@@ -61,7 +61,6 @@ for (const [from, to] of [
   ['baked-ground-near-edged', 'ground-near'],
   ['baked-ground-mid-6k', 'ground-mid'],
   ['baked-ground-far-edged', 'ground-far'],
-  ['baked-ground-outer-6k', 'ground-outer'],
   ['baked-buildings-4k', 'buildings'],
 ])
   ktx2(from, to)
@@ -71,7 +70,6 @@ for (const [from, to, size] of [
   ['baked-ground-near-edged', 'ground-near', 4096],
   ['baked-ground-mid-6k', 'ground-mid', 2048],
   ['baked-ground-far-edged', 'ground-far', 2048],
-  ['baked-ground-outer-6k', 'ground-outer', 2048],
   ['baked-buildings-4k', 'buildings', 2048],
 ]) {
   await sharp(`${WORK}${from}.png`, { limitInputPixels: false }).resize(size, size, { kernel: 'lanczos3' }).png().toFile(`${WORK}${from}-tv.png`)
@@ -89,16 +87,16 @@ const node = (name) => root.listNodes().find((n) => n.getName() === name)
 // (the reserve's own outline only cast its shadow in the bake, and the buildings beyond 3 km, and the
 // near ones' painted copies, are in the ground now)
 for (const name of ['Casters', 'Buildings_Far', 'Buildings_Paint']) node(name)?.dispose()
+// (and the outer ring, out to the airport: gone, Dec 2026)
+for (const name of ['Terrain_Outer', 'Water_Outer']) node(name)?.dispose()
 const KEEP = {
   Terrain_Near: ['POSITION', 'TEXCOORD_0'],
   Terrain_Mid: ['POSITION', 'TEXCOORD_0'],
   Terrain_Far: ['POSITION', 'TEXCOORD_0'],
-  Terrain_Outer: ['POSITION', 'TEXCOORD_0'],
   Terrain_Edge: ['POSITION', 'TEXCOORD_0'],
   Buildings_Near: ['POSITION', 'TEXCOORD_0'],
   Bridges: ['POSITION', 'COLOR_0'],
   Water: ['POSITION'],
-  Water_Outer: ['POSITION'],
 }
 for (const [name, keep] of Object.entries(KEEP))
   for (const prim of node(name).getMesh().listPrimitives())
@@ -152,20 +150,25 @@ const green = (s, sp) => {
   return linear(c)
 }
 const sets = { round: [], cone: [], trunk: [] }
+const TRUNKS = 900
 for (const [x, y, z, r, h, seed, sp] of trees) {
   // crowns as the city drew them: [centre or base height, scale x, y, z]
   if (sp === 2) sets.cone.push([x, y, z + h * 0.2, r * 0.85, r * 0.85, h * 0.8, green(seed, sp)])
   else if (sp === 0) sets.round.push([x, y, z + h - r * 0.92, r, r, r * 0.92, green(seed, sp)])
   else if (sp === 1) sets.round.push([x, y, z + h - r * 1.45, r * 0.72, r * 0.72, r * 1.45, green(seed, sp)])
   else sets.round.push([x, y, z + h - r * 0.18, r, r, r * 0.3, green(seed, sp)])
+  // (a trunk is under its crown, and from the heights the map is seen from, a pixel at most: only the
+  // trees near the reserve, where the views come down close, keep one; 380,000 triangles a frame went)
+  if (Math.hypot(x, y) > TRUNKS) continue
   const th = sp === 0 ? h - 1.6 * r : sp === 1 ? h - 2.4 * r : sp === 2 ? 0.3 * h : 0.95 * h
   const tr = sp === 3 ? 0.2 : 0.14 + 0.035 * r
   sets.trunk.push([x, y, z, tr, tr, Math.max(th, 1), linear([0.37, 0.3, 0.23])])
 }
 const instancing = doc.createExtension(EXTMeshGPUInstancing).setRequired(true)
 const acc = (type, array) => doc.createAccessor().setType(type).setArray(array).setBuffer(buffer)
-// (each shape's trees in 1.5 km tiles, so the app can leave out the tiles off screen)
-const TREE_TILE = 1500
+// (each shape's trees in 3 km tiles, so the app can leave out the tiles off screen: tiles any smaller
+// cost a TV more in draws than they saved it in triangles)
+const TREE_TILE = 3000
 const tiled = (list, size) => {
   const out = new Map()
   for (const t of list) {
@@ -194,11 +197,11 @@ for (const [key, list] of tiled(all, TREE_TILE)) {
   const inst = instancing.createInstancedMesh().setAttribute('TRANSLATION', acc('VEC3', t)).setAttribute('SCALE', acc('VEC3', s)).setAttribute('_COLOR_0', acc('VEC3', c))
   scene.addChild(doc.createNode(name).setMesh(doc.createMesh(name).addPrimitive(prim)).setExtension('EXT_mesh_gpu_instancing', inst))
 }
-console.log(`trees: ${sets.round.length} round crowns, ${sets.cone.length} cones, in ${TREE_TILE} m tiles`)
+console.log(`trees: ${sets.round.length} round crowns, ${sets.cone.length} cones, ${sets.trunk.length} trunks, in ${TREE_TILE} m tiles`)
 
-// the near buildings in 1 km tiles, each triangle to the tile its middle is in (a building on a tile's
+// the near buildings in 1.5 km tiles, each triangle to the tile its middle is in (a building on a tile's
 // edge is cut there, its two parts meeting as they stood)
-const BUILDING_TILE = 1000
+const BUILDING_TILE = 1500
 {
   const src = node('Buildings_Near')
   const prim = src.getMesh().listPrimitives()[0]
@@ -244,7 +247,6 @@ const BUILDING_TILE = 1000
 await doc.transform(weld())
 await MeshoptSimplifier.ready
 for (const [name, metres] of [
-  ['Terrain_Outer', 2.5],
   ['Terrain_Far', 1.5],
   ['Terrain_Mid', 0.6],
 ]) {
@@ -270,6 +272,48 @@ for (const [name, metres] of [
   prim.getIndices().setArray(idx)
   console.log(`${name}: ${kept.length / 3} triangles`)
 }
+// the mid and far ground in 3 km tiles (each triangle to the tile its middle is in), as the buildings
+// are, so the app leaves out what is off screen
+const GROUND_TILE = 6000
+for (const name of ['Terrain_Mid', 'Terrain_Far']) {
+  const src = node(name)
+  const prim = src.getMesh().listPrimitives()[0]
+  const pos = prim.getAttribute('POSITION').getArray()
+  const uv = prim.getAttribute('TEXCOORD_0').getArray()
+  const idx = prim.getIndices().getArray()
+  const tiles = new Map()
+  for (let k = 0; k < idx.length; k += 3) {
+    const [a, b, c] = [idx[k], idx[k + 1], idx[k + 2]]
+    const x = (pos[a * 3] + pos[b * 3] + pos[c * 3]) / 3
+    const y = -(pos[a * 3 + 2] + pos[b * 3 + 2] + pos[c * 3 + 2]) / 3
+    const key = `${Math.floor(x / GROUND_TILE)}_${Math.floor(y / GROUND_TILE)}`
+    if (!tiles.has(key)) tiles.set(key, [])
+    tiles.get(key).push(a, b, c)
+  }
+  for (const [key, list] of tiles) {
+    const map = new Map()
+    const P = []
+    const U = []
+    const I = new Uint32Array(list.length)
+    list.forEach((v, k) => {
+      if (!map.has(v)) {
+        map.set(v, P.length / 3)
+        P.push(pos[v * 3], pos[v * 3 + 1], pos[v * 3 + 2])
+        U.push(uv[v * 2], uv[v * 2 + 1])
+      }
+      I[k] = map.get(v)
+    })
+    const p = doc
+      .createPrimitive()
+      .setAttribute('POSITION', acc('VEC3', new Float32Array(P)))
+      .setAttribute('TEXCOORD_0', acc('VEC2', new Float32Array(U)))
+      .setIndices(doc.createAccessor().setType('SCALAR').setArray(I).setBuffer(buffer))
+    scene.addChild(doc.createNode(`${name}_${key}`).setMesh(doc.createMesh(`${name}_${key}`).addPrimitive(p)))
+  }
+  src.dispose()
+  console.log(`${name}: in ${tiles.size} tiles of ${GROUND_TILE} m`)
+}
+
 await doc.transform(dedup(), prune(), quantize({ quantizePosition: 16, quantizeTexcoord: 16, quantizeColor: 8, quantizeNormal: 8 }), meshopt({ encoder: MeshoptEncoder, level: 'high', quantizePosition: 16, quantizeTexcoord: 16, quantizeColor: 8 }))
 await io.write(`${OUT}urban-reserve-map.glb`, doc)
 console.log(`urban-reserve-map.glb: ${mb(`${OUT}urban-reserve-map.glb`)}`)

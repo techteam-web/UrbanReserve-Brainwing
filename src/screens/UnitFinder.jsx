@@ -118,9 +118,10 @@ function HomeCard({ unit, picked, full, onPick, onOpen, onView }) {
 
       <div className="flex flex-1 items-end justify-between gap-3 border-t border-forest-900/10 px-[clamp(0.75rem,1.2vw,1.1rem)] py-[clamp(0.55rem,1.4vh,0.9rem)]">
         <div className="min-w-0">
+          {/* a jodi goes by what it is, "6 BHK + study", as its name (the client, Dec 2026), not by its flats */}
           <p className="flex items-baseline gap-2">
-            <span className="display truncate text-[clamp(1.05rem,2.4vh,1.45rem)] text-forest-900">{unit.label}</span>
-            <span className="label shrink-0 text-[max(0.52rem,8.5px)] tracking-[0.12em] text-ember-deep">{configOf(unit).label}</span>
+            <span className="display truncate text-[clamp(1.05rem,2.4vh,1.45rem)] text-forest-900">{unit.flats.length > 1 ? configOf(unit).label : unit.label}</span>
+            {unit.flats.length === 1 && <span className="label shrink-0 text-[max(0.52rem,8.5px)] tracking-[0.12em] text-ember-deep">{configOf(unit).label}</span>}
           </p>
           <p className="mt-0.5 truncate text-[max(0.7rem,10.5px)] text-ink/55">
             <span className="text-forest-900">

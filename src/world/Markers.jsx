@@ -20,12 +20,12 @@ export function Pin({ place, active, dim, onClick }) {
     <button
       onClick={onClick}
       data-lit={active}
-      className={`group pointer-events-auto relative flex -translate-x-1/2 -translate-y-full flex-col items-center transition-opacity duration-700 ${dim ? 'opacity-40 hover:opacity-100' : ''}`}
-      aria-label={`${place.name}, ${place.mins} minutes away`}
+      className={`group pointer-events-auto relative flex origin-bottom -translate-x-1/2 -translate-y-full scale-(--pin,1) flex-col items-center transition-opacity duration-700 ${dim ? 'opacity-40 hover:opacity-100' : ''}`}
+      aria-label={place.mins == null ? place.name : `${place.name}, ${place.mins} minutes away`}
     >
       {/* with no room for it (World marks the anchor data-compact), the pill gives way to the dot */}
       <span
-        className={`flex items-center gap-3 rounded-full border py-1.5 pl-1.5 pr-5 shadow-[0_14px_34px_-10px_rgb(0_0_0/0.65)] backdrop-blur-md transition-[opacity,scale,border-color,background-color] duration-500 in-data-compact:pointer-events-none in-data-compact:scale-75 in-data-compact:opacity-0 ${
+        className={`flex items-center gap-3 rounded-full border py-1.5 pl-1.5 pr-5 shadow [@media(max-height:32rem)]:pr-3.5-[0_14px_34px_-10px_rgb(0_0_0/0.65)] backdrop-blur-md transition-[opacity,scale,border-color,background-color] duration-500 in-data-compact:pointer-events-none in-data-compact:scale-75 in-data-compact:opacity-0 ${
           active ? 'border-gold bg-forest-950/90' : 'border-ivory/15 bg-forest-950/75 group-hover:border-gold/60'
         }`}
       >
@@ -33,9 +33,12 @@ export function Pin({ place, active, dim, onClick }) {
         <span className={`grid size-9 shrink-0 place-items-center rounded-full transition-colors duration-500 ${active ? 'bg-gold text-forest-950' : 'bg-sand text-white'}`}>
           <Icon name={place.icon ?? place.type} className="size-[1.15rem]" />
         </span>
-        <span className="whitespace-nowrap font-display text-[1.2rem] italic leading-none text-gold-lit">{place.mins} min</span>
+        {/* (a delivered tower, with no drive to give, shows its name here and nothing beside it) */}
+        <span className="whitespace-nowrap font-display text-[1.2rem] italic leading-none text-gold-lit">{place.mins == null ? place.name : `${place.mins} min`}</span>
+        {/* (on a phone on its side, too short for the pills of a few places side by side, just the
+            minutes: the place's name is on its card, a tap away) */}
         <span
-          className={`label grid whitespace-nowrap text-[0.74rem] tracking-[0.16em] text-ivory transition-[grid-template-columns,opacity] duration-500 ${
+          className={`label grid whitespace-nowrap text-[0.74rem] tracking-[0.16em] text-ivory transition-[grid-template-columns,opacity] duration-500 [@media(max-height:32rem)]:hidden ${place.mins == null ? 'hidden' : ''} ${
             active ? 'grid-cols-[1fr] opacity-100' : 'grid-cols-[0fr] opacity-0 group-hover:grid-cols-[1fr] group-hover:opacity-100'
           }`}
         >
@@ -102,10 +105,11 @@ export function Traveller() {
 }
 
 // The reserve's own sign over the map, as the Rustomjee app marks its tower: a white card with the
-// logo and the name, on a beam of light down to the plot
+// logo and the name, on a beam of light down to the plot. (Pins and the sign are drawn smaller on a
+// phone or tablet, by --pin, which World sets: the size they take across a room is most of a phone.)
 export function Badge() {
   return (
-    <div className="flex -translate-x-1/2 -translate-y-full flex-col items-center">
+    <div className="flex origin-bottom -translate-x-1/2 -translate-y-full scale-(--pin,1) flex-col items-center">
       <span className="flex flex-col items-center rounded-[0.35rem] bg-white/95 px-5 pb-2.5 pt-3 text-forest-900 shadow-[0_18px_40px_-14px_rgb(20_32_44/0.55)]">
         <span className="w-6 text-ember">
           <Mark />
