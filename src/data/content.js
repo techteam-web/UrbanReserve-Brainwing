@@ -18,7 +18,8 @@ export const SECTIONS = [
   // the overview, called Features in the dock (the team lead, Nov 2026); its address stays /overview
   { id: 'overview', label: 'Features', icon: 'overview' },
   { id: 'residences', label: 'Residences', icon: 'plan' },
-  { id: 'amenities', label: 'Amenities', icon: 'pool' },
+  // the Gallery, once Amenities (Dec 2026); its address stays /amenities
+  { id: 'amenities', label: 'Gallery', icon: 'gallery' },
   { id: 'views', label: 'Views', icon: 'turn' },
   { id: 'location', label: 'Location', icon: 'pin' },
 ]
@@ -149,9 +150,10 @@ export const OVERVIEW = {
       { id: 'evening', label: 'Evening', image: img('tower-evening') },
     ],
   },
-  // the arrival lobby's render, on its own (the client, Dec 2026: no title; a new render to come)
+  // the arrival lobby's render, on its own (the client, Dec 2026: no title): Cam 19 with people in it,
+  // from the gallery's renders (26 Dec 2026)
   lobby: {
-    image: img('lobby'),
+    image: img('gallery/lobby-reception'),
   },
 }
 
@@ -329,15 +331,74 @@ export function roomsLine(unit) {
 }
 
 /*
- * Amenities runs as the Rivali Park app's does: one whole render first, with a point on each level
- * (the towers' podium, the forest garden at their foot); a level opens its plan with a point on each
- * place there is a render of; a point opens the renders, one to the screen. `at` is [left, top] in %
- * of the picture.
+ * The Gallery (the Amenities page until Dec 2026, its address still /amenities): a tab for each folder
+ * of the renders the client sent on 26 Dec 2026, each a slideshow, one render to the screen, and the
+ * Site Plan, the two levels' plans with a point on each place there is a render of.
+ * Some show entire, over a soft copy of themselves (`blur`), where filling the screen would lose too
+ * much of them: `fit: 'tall'`, an upright render (the towers, the spa), on a screen wider than tall;
+ * `fit: 'whole'`, the homes' cut-aways, on every screen. Pictures in public/assets/img/gallery, WebP, 2560px on their long side.
  */
-export const AMENITIES = {
-  title: 'Amenities',
+const shot = (name, label, more) => ({ id: name, image: img(`gallery/${name}`), label, ...more })
+const fitted = (fit) => (name, label) => shot(name, label, { fit, blur: img(`gallery/${name}-blur`) })
+const whole = fitted('whole')
+const tall = fitted('tall')
+export const GALLERY = [
+  { id: 'exterior', label: 'Exterior', photos: [tall('exterior-day', 'Day View'), tall('exterior-evening', 'Evening View'), tall('exterior-golden-hour', 'Golden Hour')] },
+  { id: 'lobby', label: 'Lobby', photos: [shot('lobby-reception', 'Reception'), shot('lobby-lounge', 'Lobby Lounge'), shot('lobby-garden', 'Garden Lounge')] },
+  {
+    id: 'indoor',
+    label: 'Indoor Amenities',
+    short: 'Indoor',
+    photos: [
+      shot('indoor-gym-1', 'Gymnasium'),
+      shot('indoor-gym-2', 'Gymnasium'),
+      tall('indoor-spa-1', 'Spa'),
+      tall('indoor-spa-2', 'Spa'),
+      shot('indoor-theatre', 'Mini Theatre'),
+      shot('indoor-golf', 'Golf Simulator'),
+      shot('indoor-games-1', 'Indoor Games'),
+      shot('indoor-games-2', 'Indoor Games'),
+      shot('indoor-cafeteria', 'Cafeteria'),
+      shot('indoor-forest', 'Forest Lounge'),
+      shot('indoor-creche', 'Crèche'),
+      shot('indoor-guest-room', 'Guest Room'),
+    ],
+  },
+  {
+    id: 'outdoor',
+    label: 'Outdoor Amenities',
+    short: 'Outdoor',
+    photos: [
+      shot('outdoor-gate', 'Grand Entrance'),
+      shot('outdoor-pool-deck', 'Pool Deck'),
+      shot('outdoor-kids', 'Children’s Play Area'),
+      shot('outdoor-playcourt', 'Multipurpose Court'),
+      shot('outdoor-podium', 'Podium Lawn'),
+      shot('outdoor-balcony', 'The Podium from a Home'),
+    ],
+  },
+  { id: 'homes', label: 'Homes', photos: [whole('home-2bhk', '2 BHK'), whole('home-3bhk', '3 BHK'), whole('home-4bhk', '4 BHK'), whole('home-5bhk', '5 BHK')] },
+]
+// where a render is in the gallery, for the Site Plan's points
+export const galleryShot = (id) => {
+  for (const tab of GALLERY) {
+    const n = tab.photos.findIndex((p) => p.id === id)
+    if (n >= 0) return { tab, n }
+  }
+  return null
 }
 
+export const SITE_PLAN = {
+  title: 'Site Plan',
+}
+
+/*
+ * The levels of the Site Plan. `spots` are its points, each opening a render of that place in the
+ * gallery (`shot`, a GALLERY photo's id); `at` is [left, top] in % of the plan.
+ * `photos` are the renders the page showed before the gallery (Nov–Dec 2026), each with the place
+ * it stands for on the plan: no longer shown, kept with their pictures for if they come back. A
+ * place with a render only there (the forest walks on the ground level) has no point for now.
+ */
 export const AMENITY_LEVELS = [
   {
     id: 'ground',
@@ -347,6 +408,7 @@ export const AMENITY_LEVELS = [
     body: 'An immersive woodland experience through dense plantations, shaded walkways, sensory gardens and secluded retreats, a natural buffer from the city.',
     plan: img('plan-ground'),
     aspect: 1650 / 1222,
+    spots: [],
     // the landscape renders; `at` is where each stands on the plan, [left, top] in % of the picture,
     // set on the end of its own leader line there
     photos: [
@@ -381,6 +443,11 @@ export const AMENITY_LEVELS = [
     body: 'A lighter, more open interpretation of the forest: recreational spaces, canopy-lined pathways, wellness pockets and social gathering areas.',
     plan: img('plan-edeck'),
     aspect: 1618 / 1173,
+    spots: [
+      { shot: 'indoor-gym-1', label: 'Gymnasium', at: [29.1, 24.8] },
+      { shot: 'outdoor-pool-deck', label: 'Pool deck', at: [48.1, 23.7] },
+      { shot: 'indoor-games-1', label: 'Open game area', at: [63, 48.9] },
+    ],
     photos: [
       { image: img('r-gym'), label: 'Gymnasium', at: [29.1, 24.8] },
       { image: img('r-games'), label: 'Open game area', at: [63, 48.9] },
@@ -430,16 +497,6 @@ export const AMENITY_LEVELS = [
   },
 ]
 
-// The Amenities slideshow: every render once, each with its level, the ones sent on 17 Nov 2026
-// first (the gate, the pool deck, the children's play area, the court, the podium from a home)
-const NEWEST = ['r-gate', 'r-pool-deck', 'r-kids', 'r-multipurpose-court', 'r-podium-view'].map(img)
-export const AMENITY_RENDERS = (() => {
-  const seen = new Set()
-  const all = AMENITY_LEVELS.filter((l) => l.plan)
-    .flatMap((l) => l.photos.map((p) => ({ image: p.image, label: p.label, level: l.id, where: l.label, heading: l.heading })))
-    .filter((p) => !seen.has(p.image) && seen.add(p.image))
-  return [...NEWEST.map((image) => all.find((p) => p.image === image)), ...all.filter((p) => !NEWEST.includes(p.image))]
-})()
 
 /*
  * Map positions for the Location 3D map, pasted from Google Maps (checked 5 Oct 2026).
@@ -506,10 +563,6 @@ export const LOCATION = {
     },
     // down the Western Express Highway, in Borivali East
     { mins: 25, places: [{ name: 'Oberoi Sky City Mall', type: 'mall', at: gmaps('19.22386, 72.86359') }] },
-    // Mumbai's airport, Terminal 2 (the client, Dec 2026), down the Western Express Highway: 21 km off,
-    // past the 25 km square, on the map's outer ring. The minutes are an estimate of the usual drive,
-    // for the client to confirm.
-    { mins: 45, places: [{ name: 'Mumbai Airport (T2)', type: 'airport', at: gmaps('19.0989, 72.8742') }] },
   ],
   // The roads the map lights, each in a colour of its own with a pulse running along it, as Rivali's
   // map does its roads: drawn along the roads themselves (the routes script follows each through `via`,

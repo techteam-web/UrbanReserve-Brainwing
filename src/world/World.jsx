@@ -3,13 +3,13 @@ import { gsap, reduced, lite } from '../gsap/gsapConfig'
 import { afterTransition, holdIntro } from '../app/gate'
 import { SITE } from '../data/content'
 import { createStage } from './stage'
-import { loadMapSurely } from './map/model'
+import { FADE, loadMapSurely } from './map/model'
 import { createCorridors, createRoutes } from './map/routes'
 import { groundZ, heights } from './map/ground'
 import { createReserve } from './scene'
 import { createClouds } from './clouds'
 import { createBirds } from './birds'
-import { isTV, QUALITY } from './quality'
+import { isTV, MAP_QUALITY } from './quality'
 import { createDirector, heightScale } from './camera'
 import { SUN } from './light'
 import { toLocal } from './geo'
@@ -39,7 +39,7 @@ const ENTRANCE = { height: 5000, inside: 0.8, pitch: 45, turn: 90, duration: 7, 
  * and clicks on the scene call `onStop`. Places show their road route from the reserve; a kind
  * stop ('kind-<type>') lights every place of that kind, and their routes, together.
  * `hotspots` false leaves out the numbered points on the towers that lead into each home.
- * `inset` ({ top, bottom } as fractions of the height, `left` of the width) keeps the subject clear
+ * `inset` ({ top, bottom } as fractions of the height, `left` and `right` of the width) keeps the subject clear
  * of UI covering the map. Nothing is shown until the whole scene is in: `onProgress(fraction, next)` reports loading
  * (`next` names what is still coming). `onState` reports 'clouds' when everything has loaded and
  * the descent through the clouds starts, 'ready' once the camera is through them (the page's own
@@ -90,7 +90,8 @@ export default function World({ stop, inset, night = false, hotspots = true, onS
       .then((r) => r.json())
       .then((list) => {
         if (cancelled) return
-        const shown = list.filter((l) => Math.hypot(l.x, l.y) > 400)
+        // (not over the reserve, nor out in the map's haze)
+        const shown = list.filter((l) => Math.hypot(l.x, l.y) > 400 && Math.hypot(l.x, l.y) < FADE.from - FADE.wander)
         labelRank.current = shown.map((l) => ({ city: 4, town: 3, suburb: 2 })[l.cls] ?? 1)
         placeLabels(shown)
         heights.then(() => placeLabels(shown))
@@ -146,10 +147,17 @@ export default function World({ stop, inset, night = false, hotspots = true, onS
       const birds = reduced() || isTV ? null : createBirds(birdCanvas, { sun: SUN })
 
       let size = [0, 0]
+      // the pins' and the sign's scale (--pin, on the overlay), and the type's: the room they take
+      let pin = 1
+      let rem = 16
       const measure = () => {
         size = [overlay.current.clientWidth, overlay.current.clientHeight]
-        const { top = 0, bottom = 0, left = 0 } = insetRef.current ?? {}
-        map.setPadding({ top: size[1] * top, bottom: size[1] * bottom, left: size[0] * left, right: 0 })
+        pin = parseFloat(getComputedStyle(overlay.current).getPropertyValue('--pin')) || 1
+        rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16
+        // (the pills are measured afresh: turned on its side, a phone's lose their names)
+        for (const el of els.current.values()) delete el.dataset.pw
+        const { top = 0, bottom = 0, left = 0, right = 0 } = insetRef.current ?? {}
+        map.setPadding({ top: size[1] * top, bottom: size[1] * bottom, left: size[0] * left, right: size[0] * right })
       }
       measure()
       map.on('resize', measure)
@@ -196,7 +204,7 @@ export default function World({ stop, inset, night = false, hotspots = true, onS
           if (cw > 0.01) {
             const bx = (((e[0] * x + e[4] * y + e[8] * z + e[12]) / cw) * 0.5 + 0.5) * W
             const by = (0.5 - ((e[1] * x + e[5] * y + e[9] * z + e[13]) / cw) * 0.5) * H
-            taken.push({ card: true, l: bx - CARD.w / 2, r: bx + CARD.w / 2, t: by - CARD.beam - CARD.h, b: by - CARD.beam })
+            taken.push({ card: true, l: bx - (CARD.w / 2) * pin, r: bx + (CARD.w / 2) * pin, t: by - (CARD.beam + CARD.h) * pin, b: by - CARD.beam * pin })
           }
         }
         for (const [id, el] of els.current) {
@@ -228,19 +236,21 @@ export default function World({ stop, inset, night = false, hotspots = true, onS
         }
         // the lit places first, then the rest nearest first (PLACES runs from 5 min to 15)
         places.sort((a, b) => b.lit - a.lit)
-        const stem = PILL.stem * (parseFloat(getComputedStyle(document.documentElement).fontSize) || 16)
-        const top = Math.max(64, H * 0.1)
+        const stem = PILL.stem * rem * pin
+        const [ph, step, gap] = [PILL.h * pin, PILL.step * pin, PILL.gap * pin]
+        // (nor up under what stands over the top of the map: a phone's title and switches)
+        const top = Math.max(64, H * 0.1, H * (insetRef.current?.top ?? 0))
         for (const { el, px, py, lit } of places) {
           // (each pill as wide as it is, its name and all: measured once)
-          const w = Number((el.dataset.pw ||= el.querySelector('button > span')?.offsetWidth || PILL.w))
-          const box = (lift) => ({ l: px - w / 2, r: px + w / 2, t: py - stem - lift - PILL.h, b: py - stem - lift })
-          const clear = (lift) => !taken.some((o) => box(lift).l < o.r + PILL.gap && box(lift).r > o.l - PILL.gap && box(lift).t < o.b + PILL.gap && box(lift).b > o.t - PILL.gap)
+          const w = Number((el.dataset.pw ||= el.querySelector('button > span')?.offsetWidth || PILL.w)) * pin
+          const box = (lift) => ({ l: px - w / 2, r: px + w / 2, t: py - stem - lift - ph, b: py - stem - lift })
+          const clear = (lift) => !taken.some((o) => box(lift).l < o.r + gap && box(lift).r > o.l - gap && box(lift).t < o.b + gap && box(lift).b > o.t - gap)
           // a single short lift at most (a pill far from its place reads as another's), or for one of
           // those lit, up to six, on a longer stem (a stop's places can crowd round the reserve, as
           // Connectivity's do); a pill that still has no room keeps only its stem and dot, unless lit
           // (never up past the top of the screen, under the logo: on a short or upright screen the
           // places crowd near its top, and a pill lifted off it was lost)
-          const lifts = (lit ? [0, 1, 2, 3, 4, 5, 6] : [0, 1]).map((k) => k * PILL.step).filter((l, i) => !i || box(l).t >= top)
+          const lifts = (lit ? [0, 1, 2, 3, 4, 5, 6] : [0, 1]).map((k) => k * step).filter((l, i) => !i || box(l).t >= top)
           const lift = lifts.find(clear)
           const shown = lift !== undefined || lit
           if (shown) taken.push(box(lift ?? 0))
@@ -248,7 +258,8 @@ export default function World({ stop, inset, night = false, hotspots = true, onS
           if (el.dataset.lift !== key) {
             el.dataset.lift = key
             // (a dot alone stands on a short stem)
-            el.style.setProperty('--lift', shown ? `${lift ?? 0}px` : '-1.5rem')
+            // (in the pin's own pixels: it is drawn at --pin's scale)
+            el.style.setProperty('--lift', shown ? `${(lift ?? 0) / pin}px` : '-1.5rem')
             el.toggleAttribute('data-compact', !shown)
           }
         }
@@ -289,7 +300,7 @@ export default function World({ stop, inset, night = false, hotspots = true, onS
       let lastFrame = null
       const routeState = { all: 0, lit: [], reveal: 0, corridors: [] }
       // (every tree is the map's own round one, the plot's too: the client, Dec 2026)
-      const mapReady = Promise.all([loadMapSurely(map.gl, { onProgress: (f) => progress('map', f), quality: QUALITY, gone: () => gone }), heights]).then(([m]) => {
+      const mapReady = Promise.all([loadMapSurely(map.gl, { onProgress: (f) => progress('map', f), quality: MAP_QUALITY, gone: () => gone }), heights]).then(([m]) => {
         if (gone) return
         model = m
         reserve.add(m.group, m.sky)
@@ -350,8 +361,8 @@ export default function World({ stop, inset, night = false, hotspots = true, onS
         // (a wide screen keeps the card's side clear, and little more: the camera comes in close and low,
         // as Rustomjee's does over its places)
         const side = width * (stacked ? 0.06 : 0.3)
-        // (a far drive, the airport's, keeps tight margins, but with its card in, the card's side clear,
-        // or the card came in over the airport)
+        // (a far drive keeps tight margins, but with its card in, the card's side clear, or the card
+        // came in over its end)
         const padding = stacked
           ? { top: height * 0.03, bottom: height * 0.03, left: side, right: side }
           : far
@@ -359,8 +370,11 @@ export default function World({ stop, inset, night = false, hotspots = true, onS
             : { top: height * 0.12, bottom: height * 0.16, left: width * 0.1, right: side }
         // (and room above the highest place for its pill, stem and all: on a short screen the places
         // were framed so near the top that their pills ran off it)
-        const pill = PILL.stem * (parseFloat(getComputedStyle(document.documentElement).fontSize) || 16) + PILL.h + 12
-        padding.top = Math.max(padding.top, Math.min(pill, height * 0.4))
+        // (at the pins' own scale: smaller on a phone)
+        const pill = (PILL.stem * rem + PILL.h) * pin + 12
+        // (a short screen, a phone on its side, spares it a fifth of its height at most: more, and the
+        // places were framed so small they ran together)
+        padding.top = Math.max(padding.top, Math.min(pill, height * (height < 520 ? 0.2 : 0.4)))
         const cam = map.cameraForBounds(bounds, { bearing, padding })
         const ok = cam && Number.isFinite(cam.zoom) && cam.zoom > 8
         const c = ok ? cam.center : null
@@ -373,7 +387,7 @@ export default function World({ stop, inset, night = false, hotspots = true, onS
         if (id === 'neighbourhood') return VIEWS.overview
         const kind = kindOf(id)
         if (kind) {
-          const v = kindView(kind)
+          const v = kindView(kind, { lines: map.getContainer().clientHeight >= 520 })
           return { ...v, ...fit(v.bounds, v.bearing, v.pitch, 0, v.far) }
         }
         const i = placeIndex(id)
@@ -391,8 +405,15 @@ export default function World({ stop, inset, night = false, hotspots = true, onS
        */
       function framed(v) {
         const { clientWidth: W, clientHeight: H } = map.getContainer()
-        const { top = 0, bottom = 0, left = 0 } = insetRef.current ?? {}
-        let zoom = v.fitted ? v.zoom : v.zoom + Math.log2(Math.min((H * (1 - top - bottom)) / 1080, (W * (1 - left)) / 900))
+        const { top = 0, bottom = 0, left = 0, right = 0 } = insetRef.current ?? {}
+        const band = H * (1 - top - bottom)
+        let scale = Math.min(band / 1080, (W * (1 - left - right)) / 900)
+        // The overview: the towers rise from the middle of the room left to the map, and the reserve's
+        // sign over them keeps its size (on its beam, at --pin's scale), so on a short screen (a phone
+        // on its side) the two ran up under the top bar. There the towers are drawn smaller, so tower
+        // and sign stand in the upper half of the room (the towers some 276 px tall at 1080).
+        if (v === VIEWS.overview) scale = Math.min(scale, Math.max(0.05, (band / 2 - (CARD.beam + CARD.h) * pin - 10) / 276))
+        let zoom = v.fitted ? v.zoom : v.zoom + Math.log2(scale)
         const k = heightScale(map, v.center[1], v.pitch)
         const altAt = (z) => k / 2 ** z + v.lift // above the ground at the stop
         const zoomAt = (alt) => Math.log2(k / Math.max(1, alt - v.lift))
@@ -445,10 +466,7 @@ export default function World({ stop, inset, night = false, hotspots = true, onS
       // the decks thin out over the neighbourhood, so its places show between them
       // One deck only, the high one the way in comes down through; the low deck among the towers is
       // gone (a: 0). At rest the air is clear, as in the Rustomjee app, a few clouds drifting over.
-      // Over the airport's route the camera rises above the deck, to see 20 km of ground: there the
-      // deck thins to a few wisps, or it would hide the route.
-      const covers = (hood, high = false) => ({ a: 0, b: high ? 0.06 : hood ? 0.3 : 0.34 })
-      const isHigh = (id) => kindOf(id) === 'airport' || PLACES[placeIndex(id)]?.type === 'airport'
+      const covers = (hood) => ({ a: 0, b: hood ? 0.3 : 0.34 })
 
       // Flies to a stop, or with `entrance` ({ duration, dive }) comes down to it through the clouds.
       function goTo(id, entrance) {
@@ -462,8 +480,8 @@ export default function World({ stop, inset, night = false, hotspots = true, onS
         corridors?.setLit(routeState.corridors)
         // (the entrance settles the decks itself, once the camera is through them)
         if (clouds && !entrance) {
-          gsap.to(clouds.params.a, { cover: covers(hood, isHigh(id)).a, duration: 3, overwrite: true })
-          gsap.to(clouds.params.b, { cover: covers(hood, isHigh(id)).b, duration: 3, overwrite: true })
+          gsap.to(clouds.params.a, { cover: covers(hood).a, duration: 3, overwrite: true })
+          gsap.to(clouds.params.b, { cover: covers(hood).b, duration: 3, overwrite: true })
         }
         const base = ground(i >= 0 ? PLACES[i].at : SITE.at)
         const v = framed(viewFor(id))
@@ -594,9 +612,13 @@ export default function World({ stop, inset, night = false, hotspots = true, onS
     }
   }, [placeLabels])
 
+  // (a frame later: the page may measure the room it leaves the map anew for this stop first, a card
+  // coming in, and the camera should frame the stop in that)
   useEffect(() => {
     stopRef.current = stop
-    if (live.current?.introduced) live.current.goTo(stop)
+    if (!live.current?.introduced) return
+    const id = requestAnimationFrame(() => live.current?.goTo(stopRef.current))
+    return () => cancelAnimationFrame(id)
   }, [stop])
 
   useEffect(() => {
@@ -620,7 +642,13 @@ export default function World({ stop, inset, night = false, hotspots = true, onS
       <div ref={host} className="relative h-full w-full" />
       {/* cloud-coloured until the first frame of real clouds is drawn */}
       <div ref={veil} className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_50%_42%,#f1e9de,#d8d3c9_55%,#aeb3ab)] transition-opacity duration-1000" />
-      <div ref={overlay} inert={!shown} className={`pointer-events-none absolute inset-0 overflow-hidden transition-opacity duration-1000 ${shown ? 'opacity-100' : 'opacity-0'}`}>
+      {/* (--pin: how large the pins and the reserve's sign are drawn; smaller on a tablet, smaller still
+          on a phone either way up) */}
+      <div
+        ref={overlay}
+        inert={!shown}
+        className={`pointer-events-none absolute inset-0 overflow-hidden transition-opacity duration-1000 [--pin:1] max-lg:[--pin:0.85] max-sm:[--pin:0.68] [@media(max-height:32rem)]:[--pin:0.68] ${shown ? 'opacity-100' : 'opacity-0'}`}
+      >
         {labels.map((l, i) => (
           <Anchor key={l.name} id={`label-${i}`} register={register} show={hood && lit.length > 0}>
             <MapLabel name={l.name} big={['city', 'town', 'suburb'].includes(l.cls)} night={night} />

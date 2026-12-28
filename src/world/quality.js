@@ -39,3 +39,8 @@ function detect() {
 
 export const QUALITY = typeof window === 'undefined' ? 'high' : detect()
 export const isTV = QUALITY === 'tv'
+// The map's textures and water (map/model.js): the TV's set on phones and tablets too (a touch
+// screen), unless `?quality=high` asked otherwise. Their screens are small, and their graphics memory
+// tight: the full set is some 25 MB to download and twice that to hold (the client, Dec 2026).
+const asked = typeof window === 'undefined' ? null : new URLSearchParams(window.location.search).get('quality')
+export const MAP_QUALITY = isTV || (asked !== 'high' && typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches) ? 'tv' : 'high'

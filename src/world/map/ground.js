@@ -1,7 +1,6 @@
 /*
  * The map's ground heights (public/map/heights.bin, made with the model by scripts/map/build.mjs):
- * every 25 m over the 25 km square, in decimetres, gzipped; and beyond it the outer ring's
- * (heights-outer.bin, every 100 m out to the airport). `groundZ(x, y)` is the height (m) at a point in
+ * every 25 m over the 25 km square, in decimetres, gzipped. `groundZ(x, y)` is the height (m) at a point in
  * scene metres (x east, y north of the reserve), 0 off the map or before it has loaded.
  */
 let grids = []
@@ -31,9 +30,8 @@ const loadSurely = async (file, tries = 4) => {
   }
 }
 
-// (the square's own first, the finer)
-export const heights = Promise.all([loadSurely('heights.bin'), loadSurely('heights-outer.bin').catch(() => null)]).then((g) => {
-  grids = g.filter(Boolean)
+export const heights = loadSurely('heights.bin').then((g) => {
+  grids = [g]
 })
 
 export function groundZ(x, y) {

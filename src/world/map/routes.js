@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { SITE } from '../../data/content'
 import { toLocal } from '../geo'
 import { groundZ } from './ground'
+import { FADE_GLSL } from './model'
 
 /*
  * The drives from the reserve to each place, on the ground of the map, drawn as the old map's lines
@@ -187,8 +188,12 @@ export function createRoutes(places) {
 const CORRIDOR_VERT = `
   attribute vec3 aOff; attribute float aSide, aAlong, aCorr;
   uniform vec2 uViewport; uniform float uMinPx, uSpread; uniform float uOn[4]; uniform vec3 uColors[4];
-  varying float vSide, vAlong, vOn; varying vec3 vColor;
+  varying float vSide, vAlong, vOn; varying vec3 vColor; varying vec2 vXY;
+  #include <fog_pars_vertex>
   void main(){
+    vXY = position.xy;
+    vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
+    #include <fog_vertex>
     mat4 m = projectionMatrix * modelViewMatrix;
     vec4 c = m * vec4(position, 1.0);
     vec4 e = m * vec4(position + aOff * uSpread, 1.0);
@@ -207,7 +212,9 @@ const CORRIDOR_VERT = `
   }`
 const CORRIDOR_FRAG = `
   uniform float uGlow, uTime, uOpacity;
-  varying float vSide, vAlong, vOn; varying vec3 vColor;
+  varying float vSide, vAlong, vOn; varying vec3 vColor; varying vec2 vXY;
+  #include <fog_pars_fragment>
+  ${FADE_GLSL}
   void main(){
     float s = abs(vSide);
     // one pulse to a road (the client, Dec 2026), running its whole length from the end by the reserve
@@ -226,10 +233,16 @@ const CORRIDOR_FRAG = `
       col = mix(vColor * 0.82, vColor, 1.0 - s * s * 0.6);
       col = mix(col, vec3(1.0, 0.98, 0.92), pulse * 0.55);
     }
-    a *= uOpacity * vOn;
+    // (it goes into the map's haze with the ground it runs over: model.js, FADE)
+    a *= uOpacity * vOn * (1.0 - hazeAt(vXY));
     if (a < 0.003) discard;
     gl_FragColor = vec4(col, a);
     #include <colorspace_fragment>
+    // (and the haze with the distance, as the ground under it has it: far off it stood out of it)
+    #include <fog_fragment>
+    #ifdef USE_FOG
+    gl_FragColor.a *= 1.0 - fogFactor;
+    #endif
   }`
 
 export function createCorridors(corridors) {
@@ -284,7 +297,9 @@ export function createCorridors(corridors) {
   const colors = [0, 1, 2, 3].map((i) => new THREE.Color(corridors[i]?.color ?? '#ffffff'))
   const layer = (glow, spread, minPx, opacity) => {
     const mat = new THREE.ShaderMaterial({
+      fog: true,
       uniforms: {
+        ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog),
         uViewport: { value: new THREE.Vector2(1, 1) },
         uMinPx: { value: 1 },
         uSpread: { value: spread },

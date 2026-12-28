@@ -6,32 +6,38 @@ import { gsap, useGSAP, reduced } from '../gsap/gsapConfig'
 import { useIntro, playIn } from '../hooks/useIntro'
 import { useNav } from '../app/nav'
 import { decodeImages } from '../app/decode'
-import { AMENITIES, AMENITY_LEVELS, AMENITY_RENDERS } from '../data/content'
-import { Icon, Segmented } from '../components/ui'
+import { AMENITY_LEVELS, GALLERY, galleryShot, SITE_PLAN } from '../data/content'
+import { Segmented } from '../components/ui'
 
 gsap.registerPlugin(Observer)
 // the Rivali app's slide ease: quick off the mark, a long soft landing
 CustomEase.create('hop', 'M0,0 C0.083,0.294 0.117,0.767 0.413,0.908 0.606,1 0.752,1 1,1')
 
 /*
- * Amenities as the Rivali Park app shows its clubs: the page opens straight onto the renders, one to
- * the screen, the newest first, wiping up from one to the next. The Amenities button by the sound
- * switch opens the levels' plans, a point on each place there is a render of; a point opens the
- * renders on it. Each view is its own address, so Back, a reload and the dock's tab return to it:
- *   /amenities?see=3          the renders, on the fourth
- *   /amenities?level=ground   a level's plan
+ * The Gallery (once Amenities), as the Rivali Park app shows its clubs: a tab for each set of renders,
+ * each opening straight onto its renders, one to the screen, wiping up from one to the next, and the
+ * Site Plan, the levels' plans, a point on each place there is a render of; a point opens that render.
+ * Each view is its own address, so Back, a reload and the dock's tab return to it:
+ *   /amenities                    the first tab, on its first render
+ *   /amenities?tab=indoor&see=3   a tab's renders, on the fourth
+ *   /amenities?level=edeck        the Site Plan, on a level
  * The dock goes out of the way on this page (see Dock).
  */
 const LEVELS = AMENITY_LEVELS.filter((l) => l.plan)
+const PLAN = { id: 'plan', label: SITE_PLAN.title }
+const TABS = [...GALLERY, PLAN]
+// the Site Plan opens on a level with points to tap
+const FIRST_LEVEL = LEVELS.find((l) => l.spots.length) ?? LEVELS[0]
 
 function read(search) {
   const q = new URLSearchParams(search)
   const level = LEVELS.find((l) => l.id === q.get('level')) ?? null
+  if (level) return { tab: PLAN, level, see: 0 }
+  const tab = GALLERY.find((t) => t.id === q.get('tab')) ?? GALLERY[0]
   const n = Number(q.get('see'))
-  const see = Number.isInteger(n) && AMENITY_RENDERS[n] ? n : 0
-  return { level, see }
+  return { tab, level: null, see: Number.isInteger(n) && tab.photos[n] ? n : 0 }
 }
-const indexOf = (image) => Math.max(0, AMENITY_RENDERS.findIndex((r) => r.image === image))
+const address = (tab, n = 0) => (tab === GALLERY[0] && !n ? '' : `?tab=${tab.id}${n ? `&see=${n}` : ''}`)
 
 // A picture fitting inside its frame in its own shape, so points set in % of the picture stay on
 // their spots at any size. Its frame must be a size container.
@@ -61,20 +67,50 @@ function Dot({ className = '' }) {
   )
 }
 
-// A glass pill over a picture
-function GlassButton({ className = '', children, ...rest }) {
+/* ---------- the tabs ---------- */
+
+// The tabs, in a glass pill: beside the sound switch, short of the logo in the middle, on a screen
+// held sideways; on one held upright, a row of their own under the top bar (--tabs is its room). Where
+// they don't fit, they scroll sideways, keeping the tab on show in sight. Short names below a wide screen.
+function Tabs({ value, onPick }) {
+  const ref = useRef(null)
+  useEffect(() => {
+    const row = ref.current
+    const on = row?.querySelector('[aria-selected="true"]')
+    if (!on) return
+    // (by hand: scrollIntoView would move the page's own boxes too)
+    const left = on.offsetLeft - 4
+    const right = on.offsetLeft + on.offsetWidth + 4 - row.clientWidth
+    if (row.scrollLeft > left) row.scrollLeft = left
+    else if (row.scrollLeft < right) row.scrollLeft = right
+  }, [value])
   return (
-    <button
-      {...rest}
-      className={`label flex h-10 items-center gap-2.5 rounded-full border border-ivory/25 bg-forest-950/50 px-4 text-[max(0.6rem,9px)] tracking-[0.18em] text-ivory backdrop-blur-md transition-colors duration-300 hover:border-ivory/70 hover:bg-forest-950/75 active:scale-95 sm:px-5 ${className}`}
-    >
-      {children}
-    </button>
+    <div data-in className="absolute inset-x-(--gutter) top-[calc(var(--chrome-top)-0.25rem)] z-[5] flex landscape:left-[calc(var(--gutter)+3.25rem)] landscape:right-[calc(50%+2rem)] landscape:top-[calc((var(--chrome-top)-2.5rem)/2)]">
+      <div
+        ref={ref}
+        role="tablist"
+        aria-label="Gallery"
+        className="flex max-w-full overflow-x-auto rounded-full border border-ivory/15 bg-forest-950/60 p-1 shadow-[0_12px_30px_-12px_rgb(0_0_0/0.6)] backdrop-blur-xl [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      >
+        {TABS.map((t) => {
+          const on = t.id === value
+          return (
+            <button
+              key={t.id}
+              role="tab"
+              aria-selected={on}
+              onClick={() => !on && onPick(t)}
+              className={`label h-8 shrink-0 whitespace-nowrap rounded-full px-3.5 text-[max(0.6rem,9px)] tracking-[0.16em] transition-colors duration-300 active:scale-95 sm:px-4 ${on ? 'bg-gold text-forest-950' : 'text-ivory/70 hover:text-ivory'}`}
+            >
+              <span className="2xl:hidden">{t.short ?? t.label}</span>
+              <span className="max-2xl:hidden">{t.label}</span>
+            </button>
+          )
+        })}
+      </div>
+    </div>
   )
 }
-
-// beside the sound switch, in the top row
-const TOP_LEFT = 'absolute left-[calc(var(--gutter)+3.25rem)] top-[calc((var(--chrome-top)-2.5rem)/2)] z-[4]'
 
 /* ---------- the renders ---------- */
 
@@ -86,14 +122,23 @@ const Arrow = ({ flip = false }) => (
 const two = (n) => String(n).padStart(2, '0')
 const ROUND = 'grid size-11 place-items-center rounded-full border border-ivory/30 bg-forest-950/40 backdrop-blur-md transition-colors duration-300 hover:border-ivory/70 active:scale-95'
 
-function Slides({ start, onPlans, onShow }) {
+// A render shown entire sits in the middle of the screen, as much room above it as below (object-fit
+// keeps to the padding), clear of the tabs: the homes' cut-aways always, an upright render only on a
+// screen wider than tall (on a phone held upright it fills the screen). Its name and the counter sit
+// in the corners either side of it.
+const FIT = {
+  whole: 'object-contain px-(--gutter) py-[calc(var(--chrome-top)+var(--tabs)+0.75rem)]',
+  tall: 'object-cover wide:object-contain wide:px-(--gutter) wide:py-[calc(var(--chrome-top)+var(--tabs)+0.75rem)]',
+}
+
+function Slides({ tab, start, onShow }) {
   const ref = useRef(null)
   const cur = useRef(start)
   const busy = useRef(false)
   const [idx, setIdx] = useState(start)
   // the name on show, which trades over halfway through a turn (the counter moves at once)
   const [shown, setShown] = useState(start)
-  const photos = AMENITY_RENDERS
+  const photos = tab.photos
   const nav = useRef({ next: () => {}, prev: () => {} })
 
   useGSAP(
@@ -184,27 +229,24 @@ function Slides({ start, onPlans, onShow }) {
     decodeImages([1, 2, -1].map((d) => photos[(idx + d + photos.length) % photos.length].image))
   }, [idx, photos])
 
-  const p = photos[idx]
   const named = photos[shown]
   return (
     <div ref={ref} className="absolute inset-0 overflow-hidden bg-forest-950 text-ivory">
       <div data-stage className="absolute inset-0">
         {photos.map((ph, i) => (
           <div key={ph.image} data-slide className="invisible absolute inset-0 overflow-hidden">
-            <img data-pic src={ph.image} alt={ph.label} fetchPriority={i === start ? 'high' : 'low'} decoding="async" className="absolute inset-0 size-full object-cover will-change-transform" />
+            <div data-pic className="absolute inset-0 will-change-transform">
+              {ph.blur && <img src={ph.blur} alt="" aria-hidden="true" decoding="async" className="absolute inset-0 size-full scale-110 object-cover blur-2xl brightness-[0.7]" />}
+              <img src={ph.image} alt={ph.label} fetchPriority={i === start ? 'high' : 'low'} decoding="async" className={`absolute inset-0 size-full ${FIT[ph.fit] ?? 'object-cover'}`} />
+            </div>
           </div>
         ))}
       </div>
       <div className="pointer-events-none absolute inset-x-0 bottom-0 z-[3] h-[max(42vh,15rem)] bg-linear-to-t from-forest-950/90 via-forest-950/45 to-transparent" />
       <div className="pointer-events-none absolute inset-x-0 top-0 z-[3] h-[22vh] bg-linear-to-b from-forest-950/55 to-transparent" />
 
-      <div className={TOP_LEFT}>
-        <GlassButton data-in onClick={() => onPlans(p.level)} aria-label="Amenities: the levels' plans">
-          <Icon name="pool" className="size-4" />
-          <span className="max-sm:sr-only">{AMENITIES.title}</span>
-        </GlassButton>
-      </div>
-      <p data-in className="label absolute right-(--gutter) top-[calc(var(--chrome-top)/2)] z-[4] -translate-y-1/2 text-[max(0.55rem,8.5px)] tracking-[0.2em] text-ivory/70 max-sm:hidden">
+      {/* top right on a wide screen; beside the tab's name on others, where the tabs reach across */}
+      <p data-in className="label absolute right-(--gutter) top-[calc(var(--chrome-top)/2)] z-[4] -translate-y-1/2 text-[max(0.55rem,8.5px)] tracking-[0.2em] text-ivory/70 max-xl:hidden">
         Artist’s impression
       </p>
 
@@ -213,7 +255,11 @@ function Slides({ start, onPlans, onShow }) {
           {/* each line in a mask of its own, for its name to slide through */}
           <div className="overflow-hidden">
             <p data-name className="label text-[max(0.58rem,9px)] tracking-[0.2em] text-ivory/65">
-              {named.where} <span className="text-ivory/35">·</span> {named.heading}
+              {tab.label}
+              <span className="xl:hidden">
+                {' '}
+                <span className="text-ivory/35">·</span> Artist’s impression
+              </span>
             </p>
           </div>
           <div className="mt-[1vh] -mb-[0.16em] overflow-hidden pb-[0.16em]">
@@ -243,57 +289,49 @@ function Slides({ start, onPlans, onShow }) {
   )
 }
 
-/* ---------- the levels' plans ---------- */
+/* ---------- the Site Plan ---------- */
 
 // A place on the plan with a render to open; its name shows above it on hover or focus
-function Spot({ photo, onOpen }) {
-  const [x, y] = photo.at
+function Spot({ spot, onOpen }) {
+  const [x, y] = spot.at
   return (
     <button
       data-pop
       onClick={onOpen}
       style={{ left: `${x}%`, top: `${y}%` }}
       className="group absolute z-[1] size-[clamp(1.7rem,3.6vh,2.4rem)] -translate-x-1/2 -translate-y-1/2 outline-none"
-      aria-label={`See the ${photo.label.toLowerCase()}`}
+      aria-label={`See the ${spot.label.toLowerCase()}`}
     >
       <Dot className="size-full" />
       <span className={`label pointer-events-none absolute bottom-full mb-1.5 -translate-y-1 ${x > 72 ? 'right-0' : x < 28 ? 'left-0' : 'left-1/2 -translate-x-1/2'} whitespace-nowrap rounded-full bg-forest-950/85 px-2.5 py-1 text-[max(0.58rem,9px)] text-ivory opacity-0 transition-all duration-300 group-hover:translate-y-0 group-hover:opacity-100 group-focus-visible:translate-y-0 group-focus-visible:opacity-100 roomy:pointer-coarse:translate-y-0 roomy:pointer-coarse:opacity-100 lg:pointer-coarse:translate-y-0 lg:pointer-coarse:opacity-100`}>
-        {photo.label}
+        {spot.label}
       </span>
     </button>
   )
 }
 
-function Plans({ level, onLevel, onBack, onSee }) {
+function Plans({ level, onLevel, onSee }) {
   return (
     <div className="absolute inset-0 overflow-hidden bg-paper text-forest-900">
-      <div className={TOP_LEFT}>
-        <button
-          data-in
-          onClick={onBack}
-          className="label flex h-10 items-center gap-2.5 rounded-full border border-forest-900/25 bg-white/60 px-4 text-[max(0.6rem,9px)] tracking-[0.18em] transition-colors duration-300 hover:border-forest-900 hover:bg-forest-900 hover:text-ivory active:scale-95 sm:px-5"
-        >
-          <span aria-hidden="true">←</span> <span className="max-sm:sr-only">Renders</span>
-        </button>
-      </div>
-
       {/* the level switch and heading along the top, or down the left on a short screen (a phone on its side) */}
-      <div className="absolute inset-x-(--gutter) top-(--chrome-top) flex flex-wrap items-center gap-x-6 gap-y-2 [@media(max-height:32rem)]:right-auto [@media(max-height:32rem)]:top-[calc(var(--chrome-top)+0.25rem)] [@media(max-height:32rem)]:w-[11rem] [@media(max-height:32rem)]:flex-col [@media(max-height:32rem)]:items-start [@media(max-height:32rem)]:gap-y-3">
+      <div className="absolute inset-x-(--gutter) top-[calc(var(--chrome-top)+var(--tabs))] flex flex-wrap items-center gap-x-6 gap-y-2 [@media(max-height:32rem)]:right-auto [@media(max-height:32rem)]:top-[calc(var(--chrome-top)+0.25rem)] [@media(max-height:32rem)]:w-[11rem] [@media(max-height:32rem)]:flex-col [@media(max-height:32rem)]:items-start [@media(max-height:32rem)]:gap-y-3">
         <div data-in className="w-[13rem] max-w-full">
           <Segmented items={LEVELS.map((l) => ({ id: l.id, label: l.label, short: l.label.replace(/ Level$/, '') }))} value={level.id} onChange={(id) => onLevel(LEVELS.find((l) => l.id === id))} size="sm" />
         </div>
         <p data-in className="flex items-baseline gap-3 [@media(max-height:32rem)]:flex-col [@media(max-height:32rem)]:gap-1">
           <span className="display text-[clamp(1.4rem,3.8vh,2.6rem)] text-forest-800">{level.heading}</span>
-          <span className="label text-[max(0.55rem,8.5px)] tracking-[0.2em] text-ink/55 max-md:hidden">Tap a point to see it</span>
+          {level.spots.length > 0 && <span className="label text-[max(0.55rem,8.5px)] tracking-[0.2em] text-ink/55 max-md:hidden">Tap a point to see it</span>}
         </p>
       </div>
       {/* the plan as large as the space under the heading allows */}
-      <div className="absolute inset-x-(--gutter) top-[calc(var(--chrome-top)+clamp(3.4rem,8vh,4.75rem))] bottom-[calc(var(--chrome-bot)+0.5rem)] @container-size max-sm:top-[calc(var(--chrome-top)+6.5rem)] [@media(max-height:32rem)]:bottom-[calc(var(--dock-band)+0.25rem)] [@media(max-height:32rem)]:left-[calc(var(--gutter)+12rem)] [@media(max-height:32rem)]:top-[calc(var(--chrome-top)-0.4rem)]">
+      <div className="absolute inset-x-(--gutter) top-[calc(var(--chrome-top)+var(--tabs)+clamp(3.4rem,8vh,4.75rem))] bottom-[calc(var(--chrome-bot)+0.5rem)] @container-size max-sm:top-[calc(var(--chrome-top)+var(--tabs)+6.5rem)] [@media(max-height:32rem)]:bottom-[calc(var(--dock-band)+0.25rem)] [@media(max-height:32rem)]:left-[calc(var(--gutter)+12rem)] [@media(max-height:32rem)]:top-[calc(var(--chrome-top)-0.4rem)]">
         <div data-stage className="absolute inset-0">
           {/* the plan as the brochure prints it, on a card of its own */}
           <Stage aspect={level.aspect} className="rounded-[1.1rem] bg-white shadow-[0_40px_80px_-46px_rgb(20_52_41/0.6)] ring-1 ring-forest-900/10">
             <img src={level.plan} alt={`${level.label} plan`} className="absolute inset-0 size-full rounded-[1.1rem]" />
-            {level.photos.map((p) => p.at && <Spot key={p.image} photo={p} onOpen={() => onSee(indexOf(p.image))} />)}
+            {level.spots.map((spot) => (
+              <Spot key={spot.shot} spot={spot} onOpen={() => onSee(spot.shot)} />
+            ))}
           </Stage>
         </div>
       </div>
@@ -318,13 +356,13 @@ export default function Amenities() {
   const first = useRef(true)
   const leaving = useRef(false)
   const { shown, go } = useNav()
-  const { level, see } = read(shown.search)
-  // the render the slideshow was on, for coming back to it from the plans
-  const lastSee = useRef(see)
+  const { tab, level, see } = read(shown.search)
+  // the level the Site Plan was last on, for coming back to it
+  const lastLevel = useRef(level ?? FIRST_LEVEL)
   useEffect(() => {
-    if (!level) lastSee.current = see
-  }, [level, see])
-  const key = level ? 'plans' : 'renders'
+    if (level) lastLevel.current = level
+  }, [level])
+  const key = level ? PLAN.id : tab.id
 
   useIntro(root, (tl) => enter(step.current, tl))
 
@@ -361,35 +399,29 @@ export default function Amenities() {
     },
     [go],
   )
-  const toRenders = useCallback((n) => leaveTo(n ? `?see=${n}` : ''), [leaveTo])
+  const pick = (t) => leaveTo(t === PLAN ? `?level=${lastLevel.current.id}` : address(t))
+  // a point on the Site Plan opens its render, in its tab
+  const open = (id) => {
+    const at = galleryShot(id)
+    if (at) leaveTo(address(at.tab, at.n))
+  }
 
-  // Esc goes back from the plans to the renders; from the renders it leaves as on any page
+  // once the page is in, every tab's first render and the plans start on their way
   useEffect(() => {
-    if (!level) return
-    const onKey = (e) => {
-      if (e.key !== 'Escape') return
-      e.preventDefault()
-      e.stopImmediatePropagation()
-      toRenders(lastSee.current)
-    }
-    window.addEventListener('keydown', onKey, true)
-    return () => window.removeEventListener('keydown', onKey, true)
-  }, [level, toRenders])
-
-  // the plans start on their way from the renders
-  useEffect(() => {
-    if (!level) decodeImages(LEVELS.map((l) => l.plan))
-  }, [level])
+    const t = setTimeout(() => decodeImages([...GALLERY.map((g) => g.photos[0].image), ...LEVELS.map((l) => l.plan)]), 1800)
+    return () => clearTimeout(t)
+  }, [])
 
   return (
-    <section ref={root} className="screen bg-forest-950">
+    <section ref={root} className="screen bg-forest-950 [--tabs:0rem] portrait:[--tabs:2.75rem]">
       <div key={key} ref={step} className="absolute inset-0">
         {level ? (
-          <Plans level={level} onLevel={(l) => go('amenities', `?level=${l.id}`, { replace: true })} onBack={() => toRenders(lastSee.current)} onSee={toRenders} />
+          <Plans level={level} onLevel={(l) => go('amenities', `?level=${l.id}`, { replace: true })} onSee={open} />
         ) : (
-          <Slides start={see} onPlans={(id) => leaveTo(`?level=${id}`)} onShow={(n) => go('amenities', n ? `?see=${n}` : '', { replace: true })} />
+          <Slides tab={tab} start={see} onShow={(n) => go('amenities', address(tab, n), { replace: true })} />
         )}
       </div>
+      <Tabs value={key} onPick={pick} />
     </section>
   )
 }

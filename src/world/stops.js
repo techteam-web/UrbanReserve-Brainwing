@@ -27,7 +27,6 @@ export const KINDS = [
   ['mall', 'Shopping'],
   ['club', 'Clubs'],
   ['road', 'Connectivity'],
-  ['airport', 'Airport'],
 ].filter(([type]) => PLACES.some((p) => p.type === type))
 
 // Stops are 'reserve', a residence id, 'interiors', 'neighbourhood', 'place-<index into PLACES>'
@@ -96,9 +95,9 @@ const bounds = (pts) => {
 const DOWN = 40
 
 // The whole drive in view, looking out from the reserve so the destination sits at the top. A drive
-// far beyond the neighbourhood (the airport's, 24 km) is laid across the screen instead, the reserve
-// on the left and the destination on the right, and seen from nearer straight down: the wide screen
-// takes it in from far lower down, and the view stays well inside the map's outer ring.
+// far beyond the neighbourhood (over 8 km: none now the airport is gone, Dec 2026) is laid across the
+// screen instead, the reserve on the left and the destination on the right, and seen from nearer
+// straight down, so the view stays inside the map's haze (model.js, FADE).
 const FAR = 8000
 export const placeView = (p) => {
   const far = distance(SITE.at, p.at) > FAR
@@ -107,8 +106,9 @@ export const placeView = (p) => {
 }
 
 // Every place of a kind, and the drives to them, in view: looking out from the reserve towards
-// them as a group, or from the neighbourhood's angle if they lie all around it.
-export function kindView(type) {
+// them as a group, or from the neighbourhood's angle if they lie all around it. (`lines` false: not
+// the roads Connectivity lights as well, for a short screen, where they framed its places too small.)
+export function kindView(type, { lines: withLines = true } = {}) {
   const ps = kindIndices(type).map((i) => PLACES[i])
   if (ps.length === 1 && distance(SITE.at, ps[0].at) > FAR) return placeView(ps[0])
   const [x, y] = ps.reduce(
@@ -120,7 +120,7 @@ export function kindView(type) {
   )
   const dir = Math.hypot(x, y) > 0.35 * ps.length ? ((Math.atan2(x, y) * 180) / Math.PI + 360) % 360 : H - 14
   // (Connectivity takes in its roads and metro line too, as far as 3.5 km out: they run on beyond it)
-  const lines = type === 'road' ? CORRIDORS.flatMap((c) => c.path ?? []).filter((at) => distance(SITE.at, at) < 3500) : []
+  const lines = type === 'road' && withLines ? CORRIDORS.flatMap((c) => c.path ?? []).filter((at) => distance(SITE.at, at) < 3500) : []
   return { bounds: bounds([SITE.at, ...ps.flatMap((p) => p.route?.path ?? [p.at]), ...lines]), pitch: DOWN - 5, bearing: dir, lift: 0, orbit: 0 }
 }
 

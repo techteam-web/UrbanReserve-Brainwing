@@ -26,8 +26,33 @@ const watch = (query) => (cb) => {
 }
 const onStacked = watch(STACKED)
 const onSideways = watch(SIDEWAYS)
-const STACKED_INSET = { top: 0.18, bottom: 0.5 }
-const SIDEWAYS_INSET = { top: 0.12, bottom: 0.18, left: 0.46 }
+// how much room the map's subject is given on a phone or upright tablet: measured off the page (the
+// title and switches over it, the bar under it, the place's card when one is picked), so the towers
+// and the places stand in the open map between them (the client, Dec 2026: on a phone the view sat
+// high up under the title, squeezed between fixed margins). Fractions of the screen, a little to spare.
+function measureInset({ head, bar, card, sideways }) {
+  const W = window.innerWidth
+  const H = window.innerHeight
+  const r = (el) => el?.getBoundingClientRect()
+  const [h, b, c] = [r(head), r(bar), r(card)]
+  const spare = 0.02
+  const barTop = b && b.height ? b.top : H * 0.8
+  if (sideways) {
+    // a phone on its side: the controls and the card stand in a column down the left, the places' bar
+    // up the right, the dock along the foot
+    const open = c && c.height && c.width
+    const dock = document.querySelector('.dock')?.getBoundingClientRect()
+    const foot = dock && dock.height ? dock.top : H * 0.82
+    return {
+      top: 0.16,
+      bottom: Math.min(0.4, (H - foot) / H + spare),
+      left: open ? Math.min(0.5, c.right / W + spare) : 0,
+      right: b && b.width ? Math.min(0.25, (W - b.left) / W + spare) : 0,
+    }
+  }
+  const foot = c && c.height ? Math.min(barTop, c.top) : barTop
+  return { top: Math.min(0.4, (h ? h.bottom : H * 0.15) / H + spare), bottom: Math.min(0.6, (H - foot) / H + spare) }
+}
 const SLATE = { '--color-forest-950': '#18222d', '--color-forest-900': '#1f2b38', '--color-forest-800': '#2a3a4a' }
 
 // What the coloured roads on the map are (the client, Dec 2026): each road's colour, as a short bar of
@@ -82,7 +107,7 @@ function BarButton({ on, open, onClick, label, children, ...aria }) {
     <button
       onClick={onClick}
       {...aria}
-      className={`group label relative flex min-w-[clamp(3.6rem,7vw,6rem)] flex-col items-center gap-1 overflow-hidden rounded-[0.7rem] px-[clamp(0.35rem,0.9vw,0.9rem)] py-[clamp(0.4rem,1vh,0.6rem)] text-[max(0.5rem,8px)] tracking-[0.08em] text-ivory outline-none transition-colors duration-500 focus-visible:ring-1 focus-visible:ring-gold-lit/70 sm:tracking-[0.12em] [@media(max-height:32rem)]:gap-0.5 [@media(max-height:32rem)]:py-1`}
+      className={`group label relative flex min-w-[clamp(3.6rem,7vw,6rem)] flex-col items-center gap-1 overflow-hidden rounded-[0.7rem] px-[clamp(0.35rem,0.9vw,0.9rem)] py-[clamp(0.4rem,1vh,0.6rem)] text-[max(0.5rem,8px)] tracking-[0.08em] text-ivory outline-none transition-colors duration-500 focus-visible:ring-1 focus-visible:ring-gold-lit/70 sm:tracking-[0.12em] [@media(max-height:32rem)]:gap-0.5 [@media(max-height:32rem)]:py-1 in-data-vertical:min-w-[4.4rem] in-data-vertical:gap-0 in-data-vertical:py-[0.2rem] in-data-vertical:text-[7.5px]`}
     >
       <span
         aria-hidden="true"
@@ -103,7 +128,9 @@ function BarButton({ on, open, onClick, label, children, ...aria }) {
  * opened again at any time (the kind's button), to pick another, and a tap outside it or Esc puts
  * it away. Overview shows them all.
  */
-function PlacesBar({ show, stop, open, onOpen, onStop }) {
+// (`vertical`, on a phone on its side: the bar stands up the right edge, as a column, so the short
+// screen's foot holds the dock alone and the map has the height between; its list opens to its left)
+function PlacesBar({ show, stop, open, onOpen, onStop, barRef, quiet = false, vertical = false }) {
   const wrap = useRef(null)
   const list = useRef(null)
   const [left, setLeft] = useState(0)
@@ -114,7 +141,7 @@ function PlacesBar({ show, stop, open, onOpen, onStop }) {
 
   // the list stands over its button, kept on the screen
   useLayoutEffect(() => {
-    if (!open) return
+    if (!open || vertical) return
     const place = () => {
       const w = wrap.current?.getBoundingClientRect()
       const b = wrap.current?.querySelector(`[data-kind="${open}"]`)?.getBoundingClientRect()
@@ -127,7 +154,7 @@ function PlacesBar({ show, stop, open, onOpen, onStop }) {
     place()
     window.addEventListener('resize', place)
     return () => window.removeEventListener('resize', place)
-  }, [open])
+  }, [open, vertical])
 
   // it rises in, its places one after another
   useLayoutEffect(() => {
@@ -156,8 +183,11 @@ function PlacesBar({ show, stop, open, onOpen, onStop }) {
     }
   }, [open, onOpen])
 
+  // (`quiet`, on a phone: a kind's first tap only lights its places on the map, their pins there to
+  // tap; the list, which would stand over most of the little map, opens on a second tap)
   const tapKind = (type) => {
     if (open === type) return onOpen(null)
+    if (quiet && shown !== type) return onStop(`kind-${type}`)
     onOpen(type)
     // the map lights the kind, unless one of its places is already on show
     if (shown !== type) onStop(`kind-${type}`)
@@ -165,16 +195,24 @@ function PlacesBar({ show, stop, open, onOpen, onStop }) {
 
   return (
     <div
-      ref={wrap}
+      ref={(el) => {
+        wrap.current = el
+        if (barRef) barRef.current = el
+      }}
       inert={!show}
-      className={`absolute bottom-[calc(var(--dock-band)+0.25rem)] left-1/2 z-20 -translate-x-1/2 max-[520px]:bottom-[calc(var(--dock-band)+var(--watermark-h)+0.25rem)] transition-[opacity,translate] duration-700 ${show ? '' : 'pointer-events-none translate-y-3 opacity-0'}`}
+      data-vertical={vertical || undefined}
+      className={`absolute z-20 transition-[opacity,translate] duration-700 ${
+        vertical
+          ? `right-[max(0.5rem,env(safe-area-inset-right))] top-[calc((100%-var(--dock-band)+var(--chrome-top))/2)] -translate-y-1/2 ${show ? '' : 'pointer-events-none translate-x-3 opacity-0'}`
+          : `bottom-[calc(var(--dock-band)+0.25rem)] left-1/2 -translate-x-1/2 max-[520px]:bottom-[calc(var(--dock-band)+var(--watermark-h)+0.25rem)] ${show ? '' : 'pointer-events-none translate-y-3 opacity-0'}`
+      }`}
     >
       {open && (
         <div
           ref={list}
           id="places-list"
-          style={{ left }}
-          className="absolute bottom-full mb-2 w-max max-w-[calc(100vw-1rem)] rounded-[0.9rem] border border-ivory/12 bg-forest-950/80 p-1.5 text-ivory shadow-[0_30px_70px_-24px_rgb(0_0_0/0.85)] backdrop-blur-xl"
+          style={vertical ? undefined : { left }}
+          className="absolute bottom-full mb-2 w-max max-w-[calc(100vw-1rem)] in-data-vertical:top-1/2 in-data-vertical:right-full in-data-vertical:bottom-auto in-data-vertical:mb-0 in-data-vertical:mr-2 in-data-vertical:-translate-y-1/2 in-data-vertical:max-w-[min(22rem,55vw)] rounded-[0.9rem] border border-ivory/12 bg-forest-950/80 p-1.5 text-ivory shadow-[0_30px_70px_-24px_rgb(0_0_0/0.85)] backdrop-blur-xl"
         >
           <p className="label px-3 pb-1 pt-1.5 text-[max(0.5rem,8px)] text-gold-lit/80 [@media(max-height:32rem)]:hidden">{kindLabel(open)}</p>
           <ul role="listbox" aria-label={kindLabel(open)} className="max-h-[min(46vh,22rem)] overflow-y-auto overscroll-contain [scrollbar-width:none] [@media(max-height:32rem)]:max-h-[38vh]">
@@ -197,7 +235,7 @@ function PlacesBar({ show, stop, open, onOpen, onStop }) {
           </ul>
         </div>
       )}
-      <nav aria-label="Places nearby" className="flex items-stretch gap-0.5 rounded-[0.95rem] border border-ivory/12 bg-forest-950/70 p-1 shadow-[0_24px_60px_-24px_rgb(0_0_0/0.8)] backdrop-blur-xl sm:gap-1">
+      <nav aria-label="Places nearby" className="flex items-stretch gap-0.5 in-data-vertical:flex-col rounded-[0.95rem] border border-ivory/12 bg-forest-950/70 p-1 shadow-[0_24px_60px_-24px_rgb(0_0_0/0.8)] backdrop-blur-xl sm:gap-1">
         <BarButton label="Overview" on={stop === 'neighbourhood'} onClick={() => (onOpen(null), onStop('neighbourhood'))} aria-pressed={stop === 'neighbourhood'}>
           <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.4" aria-hidden="true">
             <circle cx="12" cy="12" r="3" />
@@ -370,6 +408,10 @@ export default function Location() {
   const stacked = useSyncExternalStore(onStacked, () => window.matchMedia(STACKED).matches)
   const sideways = useSyncExternalStore(onSideways, () => window.matchMedia(SIDEWAYS).matches)
   const hood = isHood(stop)
+  const headRef = useRef(null)
+  const barRef = useRef(null)
+  const cardRef = useRef(null)
+  const [inset, setInset] = useState(null)
   // the kind whose places are open in the list over the bar
   const [open, setOpen] = useState(null)
   // a place picked (from the list, or its pin on the map) puts the list away; so does leaving the neighbourhood
@@ -379,6 +421,25 @@ export default function Location() {
   }, [])
   // the card comes in only for a place picked
   const picked = placeIndex(stop) >= 0
+
+  // a phone's or upright tablet's map frames its subject in the room the page leaves it (measureInset),
+  // measured again as the screen turns or resizes, and as a card comes and goes
+  useLayoutEffect(() => {
+    if (!stacked && !sideways) return
+    const take = () => {
+      const next = measureInset({ head: headRef.current, bar: barRef.current, card: picked ? cardRef.current : null, sideways })
+      setInset((was) => (was && Object.keys(next).every((k) => Math.abs((was[k] ?? 0) - next[k]) < 0.01) && Object.keys(was).length === Object.keys(next).length ? was : next))
+    }
+    const now = requestAnimationFrame(take)
+    // (again once the card has slid in, and the bar has come up)
+    const later = setTimeout(take, 750)
+    window.addEventListener('resize', take)
+    return () => {
+      cancelAnimationFrame(now)
+      clearTimeout(later)
+      window.removeEventListener('resize', take)
+    }
+  }, [stacked, sideways, picked, stop, through])
   const card = <PlaceCard stop={stop} onClose={() => go(`kind-${PLACES[placeIndex(stop)].type}`)} />
 
   return (
@@ -392,7 +453,7 @@ export default function Location() {
         </div>
       ) : (
         <Suspense fallback={null}>
-          <World stop={stop} inset={sideways ? SIDEWAYS_INSET : stacked ? STACKED_INSET : null} night={night} hotspots={false} onStop={go} onState={setWorld} onProgress={onProgress} />
+          <World stop={stop} inset={stacked || sideways ? inset : null} night={night} hotspots={false} onStop={go} onState={setWorld} onProgress={onProgress} />
         </Suspense>
       )}
 
@@ -445,21 +506,24 @@ export default function Location() {
         </div>
       </div>
 
-      <PlacesBar show={hood && through} stop={stop} open={open} onOpen={setOpen} onStop={go} />
+      <PlacesBar show={hood && through} stop={stop} open={open} onOpen={setOpen} onStop={go} barRef={barRef} quiet={stacked || sideways} vertical={sideways} />
 
       {/* phones and portrait tablets: the title and switches on top, the place's card above the bar;
-          a phone held sideways: the switches and the card in a column down the left */}
-      <div className="pointer-events-none absolute inset-0 flex flex-col justify-between px-(--gutter) pb-[calc(var(--dock-band)+var(--bar-h)+0.75rem)] pt-(--chrome-top) max-[520px]:pb-[calc(var(--dock-band)+var(--watermark-h)+var(--bar-h)+0.75rem)] lg:hidden landscape:right-auto landscape:w-[46%] landscape:justify-start landscape:pr-0">
+          a phone held sideways: the card in a column down the left, and the switches in its foot, the
+          day and night level with the dock, the roads' key over them (the top of the short screen is
+          the map's, for its places) */}
+      <div className="pointer-events-none absolute inset-0 flex flex-col justify-between px-(--gutter) pb-[calc(var(--dock-band)+var(--bar-h)+0.75rem)] pt-(--chrome-top) max-[520px]:pb-[calc(var(--dock-band)+var(--watermark-h)+var(--bar-h)+0.75rem)] lg:hidden landscape:right-auto landscape:w-[46%] landscape:justify-start landscape:pr-0 landscape:pb-[calc(var(--dock-band)+3.75rem)]">
         {/* a shade down from the top, so the title reads over the map's own names */}
         <div aria-hidden="true" className="absolute inset-x-0 top-0 h-[calc(var(--chrome-top)+7rem)] bg-linear-to-b from-forest-950/80 via-forest-950/45 to-transparent landscape:hidden" />
-        <div data-in className="pointer-events-auto relative">
+        <div ref={headRef} data-in className="pointer-events-auto relative landscape:absolute landscape:bottom-(--dock-lift) landscape:left-(--gutter)">
           <h2 className="display text-[clamp(1.6rem,7vw,2.6rem)] font-normal [text-shadow:0_1px_12px_rgb(13_35_29/0.7)] landscape:hidden">{LOCATION.heading}</h2>
-          <div className="mt-3 flex max-w-sm flex-wrap items-center gap-2 landscape:mt-0">
+          <div className="mt-3 flex max-w-sm flex-wrap items-center gap-2 landscape:mt-0 landscape:flex-col-reverse landscape:items-start">
             <DayNight night={night} onChange={setNight} className="shrink-0" />
             <RoadKey className="py-2" />
           </div>
         </div>
         <div
+          ref={cardRef}
           className={`pointer-events-auto relative mx-auto w-full max-w-md transition-[translate,opacity] duration-500 landscape:mx-0 landscape:mt-2 landscape:flex landscape:min-h-0 landscape:max-w-none landscape:flex-1 landscape:flex-col ${picked && through ? '' : 'pointer-events-none! translate-y-4 opacity-0'}`}
           inert={!picked}
         >

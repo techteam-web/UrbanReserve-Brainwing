@@ -1,4 +1,4 @@
-import { AMENITY_RENDERS, AMENITY_LEVELS, comparison, FLOOR_PLANS, img, isFinder, LANDING, LOCATION, towerFloor, unitOf, UNITS } from './content.js'
+import { AMENITY_LEVELS, GALLERY, comparison, FLOOR_PLANS, img, isFinder, LANDING, LOCATION, towerFloor, unitOf, UNITS } from './content.js'
 import { BUILDING, pickedFloor } from './residences.js'
 
 // What the page transition (src/app/Navigator.jsx) needs to know of each screen. A value that is a
@@ -46,12 +46,13 @@ export const ROUTE_IMAGES = {
     const plans = [FLOOR_PLANS.find((p) => p.id === at.tower.id).plan, BUILDING.image]
     return at.flat ? [...plans, unitOf(at.flat).plan] : plans
   },
-  // a level's plan, or the render the slideshow is on (see Amenities' address)
+  // a level's plan, or the render a gallery tab is on (see the Gallery's address)
   amenities: (search) => {
     const q = new URLSearchParams(search)
     const level = AMENITY_LEVELS.find((l) => l.plan && l.id === q.get('level'))
     if (level) return [level.plan]
-    return [(AMENITY_RENDERS[Number(q.get('see'))] ?? AMENITY_RENDERS[0]).image]
+    const photos = (GALLERY.find((t) => t.id === q.get('tab')) ?? GALLERY[0]).photos
+    return [(photos[Number(q.get('see'))] ?? photos[0]).image]
   },
   views: (search) => [`${towerFloor(search).floor.tiles}/preview.jpg`],
   location: [LOCATION.map],

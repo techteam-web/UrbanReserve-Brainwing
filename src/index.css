@@ -9,6 +9,8 @@
 @custom-variant sideways (@media (width < 64rem) and (orientation: landscape));
 /* a phone on its side: too short for a column of filters */
 @custom-variant short (@media (height <= 32rem) and (orientation: landscape));
+/* a screen clearly wider than tall (the Gallery shows an upright render entire on one) */
+@custom-variant wide (@media (min-aspect-ratio: 21/20));
 
 @theme {
   --color-forest-950: #0d231d;
